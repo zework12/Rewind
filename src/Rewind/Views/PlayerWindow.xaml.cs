@@ -54,6 +54,9 @@ public partial class PlayerWindow : Window
         _settings = settings;
         _cacheDir = Path.Combine(CacheRoot, Guid.NewGuid().ToString("N")[..12]);
         Title = $"{Path.GetFileNameWithoutExtension(clipPath)} — Rewind";
+        CaptionText.Text = Path.GetFileNameWithoutExtension(clipPath);
+        WindowFrame.Apply(this);
+        CaptionHost.Content = WindowFrame.CreateCaptionButtons(this);
 
         _timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(50) };
         _timer.Tick += OnTick;
@@ -403,7 +406,7 @@ public partial class PlayerWindow : Window
 
             var dot = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = color,
                                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-            var title = new TextBlock { Text = name, FontSize = 13.5, FontWeight = FontWeights.SemiBold,
+            var title = new TextBlock { Text = name, FontSize = 13.5, FontWeight = FontWeights.Medium,
                                         TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
                                         Foreground = owner.Res("TextBrush"), ToolTip = name };
             _mute = new ToggleButton { Style = toggleStyle, Content = "", FontFamily = iconFont, FontSize = 13,

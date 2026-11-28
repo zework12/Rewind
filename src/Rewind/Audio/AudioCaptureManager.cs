@@ -143,7 +143,7 @@ public sealed class AudioCaptureManager : IDisposable
             var name = MicName(deviceId) ?? "Микрофон";
             Mic.Status = _settings.MicDeviceId is not null || _silentMics.Count == 0
                 ? name
-                : $"{name} (микрофон по умолчанию не передаёт сигнал)";
+                : $"{name} — выбран автоматически";
         }
         catch (Exception ex)
         {

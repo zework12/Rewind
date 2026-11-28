@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -41,12 +41,34 @@ public sealed class LibraryRenameDialog : Window
         buttons.Children.Add(cancel);
         buttons.Children.Add(ok);
 
-        var root = new StackPanel { Margin = new Thickness(20) };
+        var root = new StackPanel { Margin = new Thickness(20, 0, 20, 20) };
         root.Children.Add(new TextBlock { Text = "Новое название", Style = (Style)FindResource("Muted") });
         root.Children.Add(_box);
         root.Children.Add(_error);
         root.Children.Add(buttons);
-        Content = root;
+
+        // Own caption instead of the system title bar: title on the left, close button on the right.
+        WindowFrame.Apply(this);
+        var caption = new Grid { Height = WindowFrame.CaptionHeight };
+        caption.Children.Add(new TextBlock
+        {
+            Text = Title, Margin = new Thickness(20, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            FontSize = 13.5, FontWeight = FontWeights.Medium,
+        });
+        var close = new Button { Content = "\uE8BB", ToolTip = "Закрыть", Style = (Style)FindResource("CloseCaptionButton"),
+                                 HorizontalAlignment = HorizontalAlignment.Right, IsCancel = false };
+        close.Click += (_, _) => Close();
+        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(close, true);
+        caption.Children.Add(close);
+
+        var shell = new DockPanel();
+        DockPanel.SetDock(caption, Dock.Top);
+        shell.Children.Add(caption);
+        shell.Children.Add(root);
+        Content = new Border
+        {
+            Child = shell, BorderBrush = (Brush)FindResource("CardBorderBrush"), BorderThickness = new Thickness(1),
+        };
 
         _box.TextChanged += (_, _) => _error.Visibility = Visibility.Collapsed;
         Loaded += (_, _) =>

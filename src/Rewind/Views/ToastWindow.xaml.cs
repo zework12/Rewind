@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -39,7 +39,7 @@ public partial class ToastWindow : Window
         w.TitleText.Text = title;
         w.BodyText.Text = body;
         w.BodyText.Visibility = string.IsNullOrEmpty(body) ? Visibility.Collapsed : Visibility.Visible;
-        w.Dot.Background = isError ? Brushes.Orange : (Brush)w.FindResource("AccentBrush");
+        w.Dot.Background = (Brush)w.FindResource(isError ? "VoiceBrush" : "AccentBrush");
         w.BeginAnimation(OpacityProperty, null);
         w.Opacity = 1;
         if (!w.IsVisible) w.Show();

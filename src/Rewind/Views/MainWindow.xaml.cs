@@ -1,7 +1,5 @@
 ﻿using System.ComponentModel;
-using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Rewind.Recording;
@@ -11,9 +9,6 @@ namespace Rewind.Views;
 
 public partial class MainWindow : Window
 {
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
-
     private readonly ReplayController _controller;
     private readonly DispatcherTimer _statusTimer;
     private LibraryView? _library;
@@ -25,7 +20,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         _controller = controller;
 
-        SourceInitialized += (_, _) => ApplyDarkTitleBar();
+        WindowFrame.Apply(this);
+        CaptionHost.Content = WindowFrame.CreateCaptionButtons(this);
         _controller.ClipSaved += _ => Dispatcher.InvokeAsync(() => _library?.Refresh());
         _controller.Recorder.StateChanged += () => Dispatcher.InvokeAsync(UpdateStatus);
 
@@ -43,15 +39,6 @@ public partial class MainWindow : Window
 
         ShowPage();
         UpdateStatus();
-    }
-
-    private void ApplyDarkTitleBar()
-    {
-        var hwnd = new WindowInteropHelper(this).Handle;
-        var on = 1;
-        DwmSetWindowAttribute(hwnd, 20, ref on, sizeof(int));          // DWMWA_USE_IMMERSIVE_DARK_MODE
-        var caption = 0x001C1614;                                         // COLORREF of SurfaceBrush (#14161C)
-        DwmSetWindowAttribute(hwnd, 35, ref caption, sizeof(int));       // DWMWA_CAPTION_COLOR (Win 11)
     }
 
     private void OnNavChanged(object sender, RoutedEventArgs e)
@@ -86,7 +73,8 @@ public partial class MainWindow : Window
     {
         var r = _controller.Recorder;
         var s = _controller.Settings;
-        HotkeyHint.Text = _controller.IsHotkeyRegistered ? s.Hotkey : "";
+        HotkeyHint.Text = s.Hotkey;
+        HotkeyChip.Visibility = _controller.IsHotkeyRegistered ? Visibility.Visible : Visibility.Collapsed;
         var recording = r.State == RecorderState.Recording;
         RecState.Text = _controller.IsPaused ? "Запись на паузе" : r.State switch
         {
@@ -96,6 +84,7 @@ public partial class MainWindow : Window
             _ => "Запись остановлена",
         };
         RecDot.Fill = (System.Windows.Media.Brush)FindResource(recording ? "AccentBrush" : "MutedBrush");
+        RecPill.Background = (System.Windows.Media.Brush)FindResource(recording ? "AccentSoftBrush" : "Surface3Brush");
         var buffered = r.BufferedSeconds;
         var encoder = r.ActiveEncoder switch
         {
@@ -104,8 +93,11 @@ public partial class MainWindow : Window
             VideoEncoder.Cpu => "процессор",
             _ => "",
         };
+        var held = TimeSpan.FromSeconds(Math.Round(buffered));
+        var limit = TimeSpan.FromSeconds(s.BufferSeconds);
+        BufferBig.Text = $"{(int)held.TotalMinutes}:{held.Seconds:00}";
         RecDetails.Text = recording
-            ? $"В буфере {ReplayController.TimeText(buffered)} из {ReplayController.TimeText(s.BufferSeconds)}\n{s.Fps} кадров/с · {encoder}"
+            ? $"из {(int)limit.TotalMinutes}:{limit.Seconds:00} в буфере · {s.Fps} кадров/с\n{encoder}"
             : r.StatusText;
         BufferBar.Value = s.BufferSeconds > 0 ? buffered / s.BufferSeconds : 0;
         SaveButton.IsEnabled = recording && !_controller.IsPaused;

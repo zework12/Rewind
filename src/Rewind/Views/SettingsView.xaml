@@ -21,7 +21,7 @@
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="32,28,32,32" MaxWidth="860" HorizontalAlignment="Left">
+        <StackPanel Margin="32,0,32,32" MaxWidth="880" HorizontalAlignment="Left">
             <TextBlock Text="Запись и звук" Style="{StaticResource H1}" />
             <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,22" FontSize="13.5"
                        Text="Rewind непрерывно записывает последние минуты экрана в кольцевой буфер. Каждый источник звука записывается на отдельную дорожку, что позволяет прослушивать и сводить их независимо." />
@@ -43,7 +43,7 @@
                         </Grid.ColumnDefinitions>
                         <Border Width="4" CornerRadius="2" Background="{StaticResource MicBrush}" Margin="0,0,14,0" />
                         <StackPanel Grid.Column="1">
-                            <TextBlock Text="Микрофон" Style="{StaticResource RowLabel}" FontWeight="SemiBold" />
+                            <TextBlock Text="Микрофон" Style="{StaticResource RowLabel}" FontWeight="Medium" />
                             <TextBlock x:Name="MicStatus" Style="{StaticResource Muted}" Margin="0,2,0,8" />
                             <ProgressBar x:Name="MicMeter" Style="{StaticResource Meter}" Foreground="{StaticResource MicBrush}" Margin="0,0,24,0" />
                         </StackPanel>
@@ -63,7 +63,7 @@
                         </Grid.ColumnDefinitions>
                         <Border Width="4" CornerRadius="2" Background="{StaticResource VoiceBrush}" Margin="0,0,14,0" />
                         <StackPanel Grid.Column="1">
-                            <TextBlock Text="Голосовой чат" Style="{StaticResource RowLabel}" FontWeight="SemiBold" />
+                            <TextBlock Text="Голосовой чат" Style="{StaticResource RowLabel}" FontWeight="Medium" />
                             <TextBlock x:Name="VoiceStatus" Style="{StaticResource Muted}" Margin="0,2,0,8" />
                             <ProgressBar x:Name="VoiceMeter" Style="{StaticResource Meter}" Foreground="{StaticResource VoiceBrush}" Margin="0,0,24,0" />
                         </StackPanel>
@@ -82,7 +82,7 @@
                         </Grid.ColumnDefinitions>
                         <Border Width="4" CornerRadius="2" Background="{StaticResource DesktopBrush}" Margin="0,0,14,0" />
                         <StackPanel Grid.Column="1">
-                            <TextBlock Text="Системный звук" Style="{StaticResource RowLabel}" FontWeight="SemiBold" />
+                            <TextBlock Text="Системный звук" Style="{StaticResource RowLabel}" FontWeight="Medium" />
                             <TextBlock x:Name="DesktopStatus" Style="{StaticResource Muted}" Margin="0,2,0,8" />
                             <ProgressBar x:Name="DesktopMeter" Style="{StaticResource Meter}" Foreground="{StaticResource DesktopBrush}" Margin="0,0,24,0" />
                         </StackPanel>
@@ -104,7 +104,7 @@
                         <TextBlock Text="Длина повтора" Style="{StaticResource RowLabel}" />
                     </DockPanel>
                     <DockPanel Margin="0,6">
-                        <Button x:Name="HotkeyBox" DockPanel.Dock="Right" Width="260" Click="OnHotkeyClick"
+                        <Button x:Name="HotkeyBox" DockPanel.Dock="Right" Width="260" VerticalAlignment="Center" Margin="16,0,0,0" Click="OnHotkeyClick"
                                 PreviewKeyDown="OnHotkeyKeyDown" LostKeyboardFocus="OnHotkeyLostFocus" />
                         <StackPanel>
                             <TextBlock Text="Горячая клавиша" Style="{StaticResource RowLabel}" />
