@@ -135,14 +135,41 @@ public sealed class AudioCaptureManager : IDisposable
         try
         {
             _micDefaultId = _settings.MicDeviceId is null ? DefaultMicId() : null;
-            _mic = WasapiSource.StartMicrophone(_settings.MicDeviceId, Mic);
-            Mic.Status = MicName(_settings.MicDeviceId) ?? "Микрофон";
+            var deviceId = _settings.MicDeviceId ?? PickAutoMic();
+            _micActiveId = deviceId;
+            _micStartedTick = Environment.TickCount64;
+            Mic.ResetSignal();
+            _mic = WasapiSource.StartMicrophone(deviceId, Mic);
+            var name = MicName(deviceId) ?? "Микрофон";
+            Mic.Status = _settings.MicDeviceId is not null || _silentMics.Count == 0
+                ? name
+                : $"{name} (микрофон по умолчанию не передаёт сигнал)";
         }
         catch (Exception ex)
         {
             Logger.Warn($"Mic start failed: {ex.Message}");
             Mic.Status = "Микрофон не найден";
         }
+    }
+
+    private string? _micActiveId;
+    private long _micStartedTick;
+    /// <summary>Microphones that delivered only digital silence (muted headset, unused device).</summary>
+    private readonly HashSet<string> _silentMics = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Automatic microphone: the Windows default, unless it was found to deliver only digital zeros; then the
+    /// first other active microphone, preferring NVIDIA Broadcast (a processed voice feed set up deliberately).
+    /// </summary>
+    private string? PickAutoMic()
+    {
+        var def = DefaultMicId();
+        if (def is not null && !_silentMics.Contains(def)) return def;
+        var alternatives = ListMicrophones()
+            .Where(m => !_silentMics.Contains(m.Id))
+            .OrderByDescending(m => m.Name.Contains("Broadcast", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        return alternatives.Count > 0 ? alternatives[0].Id : def;
     }
 
     private void StartVoice()
@@ -206,8 +233,21 @@ public sealed class AudioCaptureManager : IDisposable
                 if (_disposed || !_started) return;
                 var s = _settings;
 
-                if (s.MicEnabled &&
-                    (_mic is null || _mic.HasFaulted || (s.MicDeviceId is null && DefaultMicId() != _micDefaultId)))
+                var defaultChanged = s.MicDeviceId is null && DefaultMicId() != _micDefaultId;
+                if (defaultChanged) _silentMics.Clear(); // a new default deserves a fresh chance
+
+                // In automatic mode a device that gives exact zeros for 5 s is muted or unused: try another one.
+                var silentTooLong = s.MicEnabled && s.MicDeviceId is null && _mic is { HasFaulted: false } &&
+                                    _micActiveId is not null && Mic.LastSignalTick == 0 &&
+                                    Environment.TickCount64 - _micStartedTick > 5000 &&
+                                    ListMicrophones().Any(m => !_silentMics.Contains(m.Id) && m.Id != _micActiveId);
+                if (silentTooLong)
+                {
+                    Logger.Info($"Microphone {MicName(_micActiveId)} delivers only silence; switching");
+                    _silentMics.Add(_micActiveId!);
+                }
+
+                if (s.MicEnabled && (_mic is null || _mic.HasFaulted || defaultChanged || silentTooLong))
                 {
                     StopMic();
                     StartMic();

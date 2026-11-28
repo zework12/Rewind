@@ -41,7 +41,7 @@ public partial class SettingsView : UserControl
         var s = _controller.Settings;
 
         MicEnabled.IsChecked = s.MicEnabled;
-        var mics = new List<Option> { new("Микрофон по умолчанию", null) };
+        var mics = new List<Option> { new("Автоматически", null) };
         mics.AddRange(AudioCaptureManager.ListMicrophones().Select(m => new Option(m.Name, m.Id)));
         MicDevice.ItemsSource = mics;
         MicDevice.DisplayMemberPath = nameof(Option.Name);

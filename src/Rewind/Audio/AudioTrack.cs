@@ -41,6 +41,9 @@ public sealed class AudioTrack
         }
     }
 
+    /// <summary>Environment.TickCount64 of the last non-zero sample; 0 = only digital silence so far.</summary>
+    public long LastSignalTick { get; private set; }
+
     /// <summary>Total samples received from the capture source (diagnostics).</summary>
     public long SamplesWritten { get; private set; }
 
@@ -50,11 +53,14 @@ public sealed class AudioTrack
         lock (_sync)
         {
             SamplesWritten += samples.Length;
+            var any = false;
             foreach (var s in samples)
             {
                 var a = Math.Abs(s);
                 if (a > _peak) _peak = a;
+                if (a > 0) any = true;
             }
+            if (any) LastSignalTick = Environment.TickCount64;
 
             if (samples.Length >= Capacity)
             {
@@ -100,6 +106,9 @@ public sealed class AudioTrack
             dest[n..].Clear();
         }
     }
+
+    /// <summary>Forget signal history (a new device is attached).</summary>
+    public void ResetSignal() => LastSignalTick = 0;
 
     public void Clear()
     {
