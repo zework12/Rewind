@@ -1,10 +1,10 @@
-using NAudio.CoreAudioApi;
+﻿using NAudio.CoreAudioApi;
 using Rewind.Services;
 
 namespace Rewind.Audio;
 
 /// <summary>
-/// Keeps the three capture sources alive: microphone, the friend's app (process-tree loopback, include)
+/// Keeps the three capture sources alive: microphone, the voice's app (process-tree loopback, include)
 /// and everything else (process-tree loopback, exclude). Re-attaches when the app restarts,
 /// the default microphone changes or a device disappears. All (re)starts run off the UI thread.
 /// </summary>
@@ -16,10 +16,10 @@ public sealed class AudioCaptureManager : IDisposable
     private readonly Timer _watchdog;
     private AppSettings _settings;
     private WasapiSource? _mic;
-    private WasapiSource? _friend;
+    private WasapiSource? _voice;
     private WasapiSource? _desktop;
     private string? _micDefaultId;
-    private int? _friendPid;
+    private int? _voicePid;
     private bool _started;
     private bool _disposed;
 
@@ -30,19 +30,52 @@ public sealed class AudioCaptureManager : IDisposable
     }
 
     public AudioTrack Mic { get; } = new(TrackKind.Mic);
-    public AudioTrack Friend { get; } = new(TrackKind.Friend);
+    public AudioTrack Voice { get; } = new(TrackKind.Voice);
     public AudioTrack Desktop { get; } = new(TrackKind.Desktop);
 
-    public IReadOnlyList<AudioTrack> Tracks => [Mic, Friend, Desktop];
+    public IReadOnlyList<AudioTrack> Tracks => [Mic, Voice, Desktop];
 
-    /// <summary>Name shown in the friend track title, e.g. "Discord".</summary>
-    public string FriendAppName => _settings.FriendApp;
+    /// <summary>App currently captured as the voice chat track (chosen in settings or detected), e.g. "Discord".</summary>
+    public string VoiceAppName => _voiceApp ?? "";
+
+    private bool IsAutoVoice => string.IsNullOrWhiteSpace(_settings.VoiceApp);
+
+    private string? _voiceApp;
+    private string? _pendingApp;
+    private int _pendingCount;
+
+    /// <summary>
+    /// The app to capture: the one from settings, or in automatic mode the detected one. A detected change must
+    /// hold for two checks in a row (about 6 s) so a short notification sound never steals the track.
+    /// </summary>
+    private string? ResolveVoiceApp()
+    {
+        if (!_settings.VoiceEnabled) return null;
+        if (!IsAutoVoice) return _settings.VoiceApp;
+
+        var detected = ProcessFinder.DetectVoiceApp(_voiceApp);
+        if (string.Equals(detected, _voiceApp, StringComparison.OrdinalIgnoreCase))
+        {
+            _pendingApp = null;
+            return _voiceApp;
+        }
+        var currentGone = _voiceApp is null || ProcessFinder.FindRootProcess(_voiceApp) is null;
+        if (currentGone || detected is null && _voiceApp is null) return detected;
+
+        if (string.Equals(detected, _pendingApp, StringComparison.OrdinalIgnoreCase)) _pendingCount++;
+        else
+        {
+            _pendingApp = detected;
+            _pendingCount = 1;
+        }
+        return _pendingCount >= 2 ? detected : _voiceApp;
+    }
 
     /// <summary>Starts capturing in the background; tracks deliver silence until their source is up.</summary>
     public void Start()
     {
         _started = true;
-        Mic.Status = Friend.Status = Desktop.Status = "Подключение…";
+        Mic.Status = Voice.Status = Desktop.Status = "Подключение…";
         Task.Run(() =>
         {
             lock (_sync)
@@ -76,11 +109,12 @@ public sealed class AudioCaptureManager : IDisposable
     private void RestartAll()
     {
         StopMic();
-        StopFriend();
+        StopVoice();
         StopDesktop();
         StartMic();
-        _friendPid = _settings.FriendEnabled ? ProcessFinder.FindRootProcess(_settings.FriendApp) : null;
-        StartFriend();
+        _voiceApp = ResolveVoiceApp();
+        _voicePid = _voiceApp is null ? null : ProcessFinder.FindRootProcess(_voiceApp);
+        StartVoice();
         StartDesktop();
     }
 
@@ -106,29 +140,31 @@ public sealed class AudioCaptureManager : IDisposable
         }
     }
 
-    private void StartFriend()
+    private void StartVoice()
     {
-        Friend.IsEnabled = _settings.FriendEnabled;
-        Friend.Clear();
-        if (!_settings.FriendEnabled)
+        Voice.IsEnabled = _settings.VoiceEnabled;
+        Voice.Clear();
+        if (!_settings.VoiceEnabled)
         {
-            Friend.Status = "Выключен";
+            Voice.Status = "Выключен";
             return;
         }
-        if (_friendPid is null)
+        if (_voicePid is null)
         {
-            Friend.Status = $"{_settings.FriendApp} не запущен — жду";
+            Voice.Status = IsAutoVoice
+                ? "Автоматически: программа голосового чата не обнаружена"
+                : $"{_settings.VoiceApp} не запущен, ожидание запуска";
             return;
         }
         try
         {
-            _friend = WasapiSource.StartProcess(_friendPid.Value, includeTree: true, Friend);
-            Friend.Status = _settings.FriendApp;
+            _voice = WasapiSource.StartProcess(_voicePid.Value, includeTree: true, Voice);
+            Voice.Status = IsAutoVoice ? $"Автоматически: {_voiceApp}" : _voiceApp!;
         }
         catch (Exception ex)
         {
-            Logger.Warn($"Friend capture failed: {ex.Message}");
-            Friend.Status = "Не удалось подключиться";
+            Logger.Warn($"Voice capture failed: {ex.Message}");
+            Voice.Status = "Не удалось подключиться";
         }
     }
 
@@ -143,11 +179,11 @@ public sealed class AudioCaptureManager : IDisposable
         }
         try
         {
-            // Exclude the friend's app so its voices never land in the desktop track twice.
+            // Exclude the voice chat app so conversation audio never lands in the system track twice.
             // Without it, excluding our own process still yields "all system audio".
-            var exclude = _friendPid ?? Environment.ProcessId;
+            var exclude = _voicePid ?? Environment.ProcessId;
             _desktop = WasapiSource.StartProcess(exclude, includeTree: false, Desktop);
-            Desktop.Status = _friendPid is null ? "Весь звук" : $"Весь звук, кроме {_settings.FriendApp}";
+            Desktop.Status = _voicePid is null ? "Весь системный звук" : $"Весь системный звук, кроме {_voiceApp}";
         }
         catch (Exception ex)
         {
@@ -172,23 +208,25 @@ public sealed class AudioCaptureManager : IDisposable
                     StartMic();
                 }
 
-                var pid = s.FriendEnabled ? ProcessFinder.FindRootProcess(s.FriendApp) : null;
-                if (pid != _friendPid)
+                var app = ResolveVoiceApp();
+                var pid = app is null ? null : ProcessFinder.FindRootProcess(app);
+                if (pid != _voicePid)
                 {
                     // The excluded process changes too, so both app sources are rebuilt together.
-                    Logger.Info($"Friend app '{s.FriendApp}' pid {_friendPid?.ToString() ?? "-"} -> {pid?.ToString() ?? "-"}");
-                    StopFriend();
+                    Logger.Info($"Voice app '{_voiceApp ?? "-"}' ({_voicePid?.ToString() ?? "-"}) -> '{app ?? "-"}' ({pid?.ToString() ?? "-"})");
+                    StopVoice();
                     StopDesktop();
-                    _friendPid = pid;
-                    StartFriend();
+                    _voiceApp = app;
+                    _voicePid = pid;
+                    StartVoice();
                     StartDesktop();
                 }
                 else
                 {
-                    if (s.FriendEnabled && _friendPid is not null && (_friend is null || _friend.HasFaulted))
+                    if (s.VoiceEnabled && _voicePid is not null && (_voice is null || _voice.HasFaulted))
                     {
-                        StopFriend();
-                        StartFriend();
+                        StopVoice();
+                        StartVoice();
                     }
                     if (s.DesktopEnabled && (_desktop is null || _desktop.HasFaulted))
                     {
@@ -264,10 +302,10 @@ public sealed class AudioCaptureManager : IDisposable
         _mic = null;
     }
 
-    private void StopFriend()
+    private void StopVoice()
     {
-        _friend?.Dispose();
-        _friend = null;
+        _voice?.Dispose();
+        _voice = null;
     }
 
     private void StopDesktop()
@@ -283,7 +321,7 @@ public sealed class AudioCaptureManager : IDisposable
         lock (_sync)
         {
             StopMic();
-            StopFriend();
+            StopVoice();
             StopDesktop();
         }
     }

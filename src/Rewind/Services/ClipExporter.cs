@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.IO;
 using System.Text;
 using Rewind.Utilities;
@@ -11,7 +11,7 @@ namespace Rewind.Services;
 /// </summary>
 public static class ClipExporter
 {
-    public const string MixTitle = "Всё вместе";
+    public const string MixTitle = Rewind.Audio.TrackNames.Mix;
 
     /// <param name="input">Source clip.</param>
     /// <param name="output">Destination .mp4 (overwritten). Must differ from <paramref name="input"/>.</param>

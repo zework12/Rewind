@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -349,11 +349,11 @@ public partial class PlayerWindow : Window
         for (var n = 0; n < indices.Count; n++)
         {
             var audioIndex = indices[n];
-            var name = ClipProbe.TrackName(streams[audioIndex], streams.Count, _settings.FriendApp);
+            var name = ClipProbe.TrackName(streams[audioIndex], streams.Count, _settings.VoiceApp);
             var brush = streams.Count <= 1 ? Res("MixBrush") : audioIndex switch
             {
                 1 => Res("MicBrush"),
-                2 => Res("FriendBrush"),
+                2 => Res("VoiceBrush"),
                 3 => Res("DesktopBrush"),
                 _ => Res("MixBrush"),
             };

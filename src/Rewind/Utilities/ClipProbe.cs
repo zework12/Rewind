@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
 using Rewind.Services;
@@ -129,23 +129,34 @@ public static partial class ClipProbe
         return new ClipInfo(duration, width, height, audio);
     }
 
-    /// <summary>Contract names by audio index: a:0 mix, a:1 mic, a:2 friend, a:3 desktop.</summary>
-    public static string DefaultTrackName(int audioIndex, int audioCount, string? friendApp = null)
+    /// <summary>Contract names by audio index: a:0 mix, a:1 mic, a:2 voice, a:3 desktop.</summary>
+    public static string DefaultTrackName(int audioIndex, int audioCount, string? voiceApp = null)
     {
         if (audioCount <= 1) return "Звук";
-        var friend = string.IsNullOrWhiteSpace(friendApp) ? "Discord" : friendApp;
         return audioIndex switch
         {
-            0 => "Всё вместе",
-            1 => "Мой микрофон",
-            2 => $"Друг ({friend})",
-            3 => "Звук компьютера",
+            0 => Rewind.Audio.TrackNames.Mix,
+            1 => Rewind.Audio.TrackNames.Microphone,
+            2 => Rewind.Audio.TrackNames.VoiceChatOf(voiceApp),
+            3 => Rewind.Audio.TrackNames.System,
             _ => $"Дорожка {audioIndex + 1}",
         };
     }
 
-    public static string TrackName(ClipAudioStream s, int audioCount, string? friendApp = null) =>
-        !string.IsNullOrWhiteSpace(s.Title) ? s.Title! : DefaultTrackName(s.Index, audioCount, friendApp);
+    public static string TrackName(ClipAudioStream s, int audioCount, string? voiceApp = null) =>
+        !string.IsNullOrWhiteSpace(s.Title) ? ModernizeTitle(s.Title!) : DefaultTrackName(s.Index, audioCount, voiceApp);
+
+    /// <summary>Clips saved by the first build carry older track titles; show them with the current wording.</summary>
+    private static string ModernizeTitle(string title) => title switch
+    {
+        "Всё вместе" => Rewind.Audio.TrackNames.Mix,
+        "Мой микрофон" => Rewind.Audio.TrackNames.Microphone,
+        "Звук компьютера" => Rewind.Audio.TrackNames.System,
+        "Друг" => Rewind.Audio.TrackNames.VoiceChat,
+        _ when title.StartsWith("Друг (", StringComparison.Ordinal) && title.EndsWith(')') =>
+            Rewind.Audio.TrackNames.VoiceChatOf(title[6..^1]),
+        _ => title,
+    };
 
     /// <summary>
     /// Audio indices the player and exporter treat as separate, individually adjustable tracks:

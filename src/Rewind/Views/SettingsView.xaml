@@ -24,14 +24,14 @@
         <StackPanel Margin="32,28,32,32" MaxWidth="860" HorizontalAlignment="Left">
             <TextBlock Text="Запись и звук" Style="{StaticResource H1}" />
             <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,22" FontSize="13.5"
-                       Text="Rewind постоянно держит в памяти последние минуты экрана. Каждый источник звука пишется на отдельную дорожку, поэтому в повторе их можно слушать и сводить по отдельности." />
+                       Text="Rewind непрерывно записывает последние минуты экрана в кольцевой буфер. Каждый источник звука записывается на отдельную дорожку, что позволяет прослушивать и сводить их независимо." />
 
             <!-- Audio tracks -->
             <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                 <StackPanel>
                     <TextBlock Text="Звуковые дорожки" Style="{StaticResource H2}" />
                     <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,14"
-                               Text="Индикаторы показывают уровень в реальном времени — скажите что-нибудь в микрофон, чтобы проверить." />
+                               Text="Индикаторы показывают уровень сигнала в реальном времени." />
 
                     <!-- Mic -->
                     <Grid Margin="0,6,0,14">
@@ -43,7 +43,7 @@
                         </Grid.ColumnDefinitions>
                         <Border Width="4" CornerRadius="2" Background="{StaticResource MicBrush}" Margin="0,0,14,0" />
                         <StackPanel Grid.Column="1">
-                            <TextBlock Text="Мой микрофон" Style="{StaticResource RowLabel}" FontWeight="SemiBold" />
+                            <TextBlock Text="Микрофон" Style="{StaticResource RowLabel}" FontWeight="SemiBold" />
                             <TextBlock x:Name="MicStatus" Style="{StaticResource Muted}" Margin="0,2,0,8" />
                             <ProgressBar x:Name="MicMeter" Style="{StaticResource Meter}" Foreground="{StaticResource MicBrush}" Margin="0,0,24,0" />
                         </StackPanel>
@@ -53,7 +53,7 @@
                                   Click="OnSettingChanged" />
                     </Grid>
 
-                    <!-- Friend -->
+                    <!-- Voice -->
                     <Grid Margin="0,6,0,14">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -61,15 +61,15 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="4" CornerRadius="2" Background="{StaticResource FriendBrush}" Margin="0,0,14,0" />
+                        <Border Width="4" CornerRadius="2" Background="{StaticResource VoiceBrush}" Margin="0,0,14,0" />
                         <StackPanel Grid.Column="1">
-                            <TextBlock Text="Голос друга" Style="{StaticResource RowLabel}" FontWeight="SemiBold" />
-                            <TextBlock x:Name="FriendStatus" Style="{StaticResource Muted}" Margin="0,2,0,8" />
-                            <ProgressBar x:Name="FriendMeter" Style="{StaticResource Meter}" Foreground="{StaticResource FriendBrush}" Margin="0,0,24,0" />
+                            <TextBlock Text="Голосовой чат" Style="{StaticResource RowLabel}" FontWeight="SemiBold" />
+                            <TextBlock x:Name="VoiceStatus" Style="{StaticResource Muted}" Margin="0,2,0,8" />
+                            <ProgressBar x:Name="VoiceMeter" Style="{StaticResource Meter}" Foreground="{StaticResource VoiceBrush}" Margin="0,0,24,0" />
                         </StackPanel>
-                        <ComboBox x:Name="FriendApp" Grid.Column="2" Width="260" Margin="0,0,16,0" VerticalAlignment="Center"
-                                  SelectionChanged="OnSettingChanged" DropDownOpened="OnFriendDropDown" />
-                        <CheckBox x:Name="FriendEnabled" Grid.Column="3" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                        <ComboBox x:Name="VoiceApp" Grid.Column="2" Width="260" Margin="0,0,16,0" VerticalAlignment="Center"
+                                  SelectionChanged="OnSettingChanged" DropDownOpened="OnVoiceDropDown" />
+                        <CheckBox x:Name="VoiceEnabled" Grid.Column="3" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                   Click="OnSettingChanged" />
                     </Grid>
 
@@ -82,7 +82,7 @@
                         </Grid.ColumnDefinitions>
                         <Border Width="4" CornerRadius="2" Background="{StaticResource DesktopBrush}" Margin="0,0,14,0" />
                         <StackPanel Grid.Column="1">
-                            <TextBlock Text="Звук компьютера" Style="{StaticResource RowLabel}" FontWeight="SemiBold" />
+                            <TextBlock Text="Системный звук" Style="{StaticResource RowLabel}" FontWeight="SemiBold" />
                             <TextBlock x:Name="DesktopStatus" Style="{StaticResource Muted}" Margin="0,2,0,8" />
                             <ProgressBar x:Name="DesktopMeter" Style="{StaticResource Meter}" Foreground="{StaticResource DesktopBrush}" Margin="0,0,24,0" />
                         </StackPanel>
@@ -91,7 +91,7 @@
                     </Grid>
 
                     <TextBlock Style="{StaticResource Muted}" Margin="18,14,0,0"
-                               Text="Голос друга берётся из выбранной программы (Discord, Telegram и т. п.) и не попадает в дорожку звука компьютера. В список попадают программы, которые сейчас воспроизводят звук." />
+                               Text="Звук голосового чата записывается из одной программы и исключается из системной дорожки. В режиме «Автоматически» Rewind сам определяет программу разговора: приоритет у той, что использует микрофон, затем у запущенных Discord, TeamSpeak, Telegram и других мессенджеров." />
                 </StackPanel>
             </Border>
 
@@ -164,7 +164,7 @@
                         <TextBlock Text="Звуковой сигнал при сохранении" Style="{StaticResource RowLabel}" />
                     </CheckBox>
                     <TextBlock Style="{StaticResource Muted}" Margin="0,14,0,0"
-                               Text="Закрытие окна не останавливает запись — Rewind продолжает работать в области уведомлений. Выход — через значок в трее." />
+                               Text="Закрытие окна не останавливает запись: Rewind продолжает работать в области уведомлений. Завершить работу можно через значок в этой области." />
                 </StackPanel>
             </Border>
         </StackPanel>

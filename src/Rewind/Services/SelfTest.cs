@@ -27,9 +27,9 @@ public static class SelfTest
         settings.BufferSeconds = Math.Max(15, seconds);
         if (sync)
         {
-            // Our own beep is excluded from the desktop track, so capture it as the "friend" app instead (track a:2).
-            settings.FriendEnabled = true;
-            settings.FriendApp = System.Diagnostics.Process.GetCurrentProcess().ProcessName;
+            // Our own beep is excluded from the desktop track, so capture it as the voice chat app instead (track a:2).
+            settings.VoiceEnabled = true;
+            settings.VoiceApp = System.Diagnostics.Process.GetCurrentProcess().ProcessName;
         }
 
         ReplayRecorder.BufferFolderName = "buffer-selftest";

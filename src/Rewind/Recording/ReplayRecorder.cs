@@ -241,7 +241,7 @@ public sealed class ReplayRecorder : IDisposable
                     _encoderFallback++;
                 }
             }
-            SetState(RecorderState.Error, "Запись прервалась, перезапускаю…");
+            SetState(RecorderState.Error, "Запись прервана, выполняется перезапуск…");
             ScheduleRestart(quickFailure);
         }
     }
@@ -269,7 +269,7 @@ public sealed class ReplayRecorder : IDisposable
 
     /// <summary>
     /// Writes the last <paramref name="duration"/> of the buffer to an .mp4 with four audio tracks
-    /// (mix, microphone, friend, desktop). Returns the created file path.
+    /// (mix, microphone, voice, desktop). Returns the created file path.
     /// </summary>
     public async Task<string> SaveReplayAsync(TimeSpan duration, CancellationToken ct = default)
     {
@@ -304,8 +304,7 @@ public sealed class ReplayRecorder : IDisposable
                 prevOffset = await Task.Run(() => previous.CollectTail(TimeSpan.FromSeconds(missing), tmpPrev, live: false), ct)
                     .ConfigureAwait(false);
 
-            var friendTitle = string.IsNullOrWhiteSpace(_audio.FriendAppName) ? "Друг" : $"Друг ({_audio.FriendAppName})";
-            string[] titles = ["Всё вместе", "Мой микрофон", friendTitle, "Звук компьютера"];
+            string[] titles = [TrackNames.Mix, TrackNames.Microphone, TrackNames.VoiceChatOf(_audio.VoiceAppName), TrackNames.System];
             string Args(string input)
             {
                 var sb = new StringBuilder();
@@ -317,7 +316,7 @@ public sealed class ReplayRecorder : IDisposable
                     sb.Append($"-disposition:a:{i} {(i == 0 ? "default" : "0")} ");
                 }
                 sb.Append("-metadata:s:v:0 handler_name=Rewind ");
-                sb.Append("-metadata comment=").Append(Ffmpeg.Q("Rewind: дорожки " + string.Join(" / ", titles))).Append(' ');
+                sb.Append("-metadata comment=").Append(Ffmpeg.Q("Rewind: " + string.Join(" / ", titles))).Append(' ');
                 sb.Append("-movflags +faststart ").Append(Ffmpeg.Q(output));
                 return sb.ToString();
             }
@@ -436,8 +435,8 @@ public sealed class ReplayRecorder : IDisposable
             _dir = dir;
             _cfg = cfg;
             Encoder = encoder;
-            _tracks = [owner._audio.Mic, owner._audio.Friend, owner._audio.Desktop];
-            _pipes = [new PipeOut(pipePrefix + "_mic"), new PipeOut(pipePrefix + "_friend"), new PipeOut(pipePrefix + "_desk")];
+            _tracks = [owner._audio.Mic, owner._audio.Voice, owner._audio.Desktop];
+            _pipes = [new PipeOut(pipePrefix + "_mic"), new PipeOut(pipePrefix + "_voice"), new PipeOut(pipePrefix + "_desk")];
             _wrap = cfg.BufferSeconds / SegmentSeconds + 40;
             // Start far enough in the future that ffmpeg is up and the pacer can begin exactly on time.
             T0Micros = UnixMicros() + 1_500_000;
@@ -680,7 +679,7 @@ public sealed class ReplayRecorder : IDisposable
         public double CollectTail(TimeSpan duration, string target, bool live)
         {
             var list = ReadList();
-            if (list.Count == 0) throw new InvalidOperationException("Буфер ещё пуст — подождите пару секунд");
+            if (list.Count == 0) throw new InvalidOperationException("Буфер ещё не заполнен. Повторите через несколько секунд.");
 
             var now = live ? (UnixMicros() - T0Micros) / 1e6 : list.Max(x => x.End);
             var from = now - Math.Min(duration.TotalSeconds, _cfg.BufferSeconds);

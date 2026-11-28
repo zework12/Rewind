@@ -44,7 +44,7 @@ public sealed class ReplayController : IDisposable
         var hotkeyChanged = updated.Hotkey != Settings.Hotkey;
         var autostartChanged = updated.StartWithWindows != Settings.StartWithWindows;
         var audioChanged = updated.MicEnabled != Settings.MicEnabled || updated.MicDeviceId != Settings.MicDeviceId ||
-                           updated.FriendEnabled != Settings.FriendEnabled || updated.FriendApp != Settings.FriendApp ||
+                           updated.VoiceEnabled != Settings.VoiceEnabled || updated.VoiceApp != Settings.VoiceApp ||
                            updated.DesktopEnabled != Settings.DesktopEnabled;
         updated.Save();
         Settings = updated;
@@ -82,7 +82,7 @@ public sealed class ReplayController : IDisposable
         try
         {
             var seconds = Math.Min(Recorder.BufferedSeconds, Settings.BufferSeconds);
-            ToastWindow.Show("Сохраняю повтор…", $"Последние {TimeText(seconds)}", sticky: true);
+            ToastWindow.Show("Сохранение повтора…", $"Последние {TimeText(seconds)}", sticky: true);
             var path = await Recorder.SaveReplayAsync(TimeSpan.FromSeconds(Settings.BufferSeconds));
             if (Settings.PlaySaveSound) Chime.Play();
             ToastWindow.Show("Повтор сохранён", $"{TimeText(seconds)} · {Path.GetFileName(path)}");

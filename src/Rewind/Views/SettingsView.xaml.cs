@@ -47,8 +47,8 @@ public partial class SettingsView : UserControl
         MicDevice.DisplayMemberPath = nameof(Option.Name);
         MicDevice.SelectedItem = mics.FirstOrDefault(m => (string?)m.Value == s.MicDeviceId) ?? mics[0];
 
-        FriendEnabled.IsChecked = s.FriendEnabled;
-        FillFriendApps();
+        VoiceEnabled.IsChecked = s.VoiceEnabled;
+        FillVoiceApps();
         DesktopEnabled.IsChecked = s.DesktopEnabled;
 
         Fill(BufferLength, [("30 секунд", 30), ("1 минута", 60), ("2 минуты", 120), ("3 минуты", 180), ("5 минут", 300),
@@ -81,20 +81,23 @@ public partial class SettingsView : UserControl
         box.SelectedItem = options.FirstOrDefault(o => Equals(o.Value, current)) ?? options[0];
     }
 
-    private void FillFriendApps()
+    private void FillVoiceApps()
     {
-        var current = _controller.Settings.FriendApp;
-        var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase) { "Discord", "Telegram", "TruChat" };
+        var current = _controller.Settings.VoiceApp;
+        var names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var n in ProcessFinder.AppsWithAudio()) names.Add(n);
+        foreach (var n in ProcessFinder.VoiceAppSuggestions.Take(4)) names.Add(n);
         if (!string.IsNullOrWhiteSpace(current)) names.Add(current);
+        var options = new List<Option> { new("Автоматически", "") };
+        options.AddRange(names.Select(n => new Option(n, n)));
         var wasLoading = _loading;
         _loading = true;
-        FriendApp.ItemsSource = names.ToList();
-        FriendApp.SelectedItem = names.FirstOrDefault(n => n.Equals(current, StringComparison.OrdinalIgnoreCase));
+        VoiceApp.ItemsSource = options;
+        VoiceApp.SelectedItem = options.FirstOrDefault(o => string.Equals((string?)o.Value, current, StringComparison.OrdinalIgnoreCase)) ?? options[0];
         _loading = wasLoading;
     }
 
-    private void OnFriendDropDown(object? sender, EventArgs e) => FillFriendApps();
+    private void OnVoiceDropDown(object? sender, EventArgs e) => FillVoiceApps();
 
     private void OnSettingChanged(object sender, RoutedEventArgs e)
     {
@@ -102,8 +105,8 @@ public partial class SettingsView : UserControl
         var s = _controller.Settings.Clone();
         s.MicEnabled = MicEnabled.IsChecked == true;
         s.MicDeviceId = (MicDevice.SelectedItem as Option)?.Value as string;
-        s.FriendEnabled = FriendEnabled.IsChecked == true;
-        if (FriendApp.SelectedItem is string app) s.FriendApp = app;
+        s.VoiceEnabled = VoiceEnabled.IsChecked == true;
+        if (VoiceApp.SelectedItem is Option { Value: string app }) s.VoiceApp = app;
         s.DesktopEnabled = DesktopEnabled.IsChecked == true;
         s.BufferSeconds = Selected(BufferLength, s.BufferSeconds);
         s.Fps = Selected(FpsBox, s.Fps);
@@ -134,17 +137,17 @@ public partial class SettingsView : UserControl
         var mbps = s.Quality switch { VideoQuality.High => 16, VideoQuality.Compact => 5, _ => 9 } * pixels * pixels * (s.Fps / 60.0) + 0.7;
         var mb = mbps / 8 * s.BufferSeconds;
         VideoNote.Text = $"Буфер занимает на диске около {(mb >= 1000 ? $"{mb / 1024:0.0} ГБ" : $"{mb:0} МБ")} и перезаписывается по кругу. " +
-                         "Кодирование идёт на видеоядре, поэтому на FPS в играх почти не влияет.";
+                         "Кодирование выполняется аппаратно и практически не влияет на частоту кадров в играх.";
     }
 
     private void UpdateMeters()
     {
         var a = _controller.Audio;
         MicMeter.Value = Smooth(MicMeter.Value, a.Mic.TakePeak());
-        FriendMeter.Value = Smooth(FriendMeter.Value, a.Friend.TakePeak());
+        VoiceMeter.Value = Smooth(VoiceMeter.Value, a.Voice.TakePeak());
         DesktopMeter.Value = Smooth(DesktopMeter.Value, a.Desktop.TakePeak());
         MicStatus.Text = a.Mic.Status;
-        FriendStatus.Text = a.Friend.Status;
+        VoiceStatus.Text = a.Voice.Status;
         DesktopStatus.Text = a.Desktop.Status;
     }
 

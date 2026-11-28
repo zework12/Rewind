@@ -1,6 +1,6 @@
 ﻿namespace Rewind.Audio;
 
-public enum TrackKind { Mic, Friend, Desktop }
+public enum TrackKind { Mic, Voice, Desktop }
 
 /// <summary>
 /// One recorded audio track: a lock-protected ring of interleaved 48 kHz stereo float samples.

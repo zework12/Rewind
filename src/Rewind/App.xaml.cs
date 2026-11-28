@@ -71,7 +71,7 @@ public partial class App : Application
         var minimized = args.Contains("--minimized") || (settings.StartMinimized && args.Contains("--autostart"));
         _window = new MainWindow(_controller);
         if (!minimized) ShowMainWindow();
-        else ToastWindow.Show("Rewind работает", $"Последние минуты пишутся. Сохранить повтор: {settings.Hotkey}");
+        else ToastWindow.Show("Rewind работает", $"Запись последних минут активна. Сохранение повтора: {settings.Hotkey}");
     }
 
     private void CreateTray()

@@ -1,11 +1,11 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
 using Rewind.Services;
 
 namespace Rewind.Audio;
 
-/// <summary>Process tree helpers for choosing which app is the "friend's voice" track.</summary>
+/// <summary>Process tree helpers for choosing which app is the "voice's voice" track.</summary>
 public static class ProcessFinder
 {
     private const uint Th32csSnapProcess = 0x2;
@@ -96,6 +96,87 @@ public static class ProcessFinder
             return size;
         }
         return roots.OrderByDescending(r => TreeSize(r.Pid)).First().Pid;
+    }
+
+    /// <summary>Voice and messaging apps in order of preference when nothing else decides.</summary>
+    private static readonly string[] KnownVoiceApps =
+    [
+        "Discord", "DiscordPTB", "DiscordCanary", "Vesktop", "TeamSpeak", "ts3client_win64", "ts3client_win32",
+        "Telegram", "TruChat", "Zoom", "ms-teams", "Teams", "Skype", "WhatsApp", "Viber", "Mumble", "Element",
+        "Guilded", "Slack",
+    ];
+
+    /// <summary>Processes that use the microphone without being a conversation (recorders, overlays, system).</summary>
+    private static readonly HashSet<string> NotVoiceApps = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Rewind", "audiodg", "svchost", "obs64", "obs32", "NVIDIA Share", "nvcontainer", "NVIDIA Overlay",
+        "SoundRecorder", "VoiceRecorder", "Idle", "System",
+    };
+
+    public static IReadOnlyList<string> VoiceAppSuggestions => KnownVoiceApps;
+
+    /// <summary>
+    /// Picks the app that most likely carries the conversation right now. A program that is using the
+    /// microphone wins (that is what a call does); next a known voice app that is playing sound; then any
+    /// known voice app that is running. Ties keep <paramref name="current"/>. Returns null when nothing fits.
+    /// </summary>
+    public static string? DetectVoiceApp(string? current)
+    {
+        var all = Snapshot();
+        var nameByPid = all.ToDictionary(p => p.Pid, p => p.Name);
+        var running = new HashSet<string>(all.Select(p => p.Name), StringComparer.OrdinalIgnoreCase);
+        var capturing = ActiveSessionApps(DataFlow.Capture, nameByPid);
+        var playing = ActiveSessionApps(DataFlow.Render, nameByPid);
+
+        var scores = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        void Add(string app, int points)
+        {
+            if (NotVoiceApps.Contains(app)) return;
+            scores[app] = scores.GetValueOrDefault(app) + points;
+        }
+
+        foreach (var app in capturing) Add(app, 4 + (playing.Contains(app) ? 1 : 0));
+        foreach (var app in KnownVoiceApps)
+        {
+            if (!running.Contains(app)) continue;
+            Add(app, 1 + (playing.Contains(app) ? 2 : 0));
+        }
+        if (scores.Count == 0) return null;
+
+        var best = scores.Values.Max();
+        if (current is not null && scores.TryGetValue(current, out var cur) && cur == best) return current;
+        return scores.Where(kv => kv.Value == best)
+            .OrderBy(kv => Array.FindIndex(KnownVoiceApps, k => k.Equals(kv.Key, StringComparison.OrdinalIgnoreCase)) is var i && i >= 0 ? i : int.MaxValue)
+            .First().Key;
+    }
+
+    private static HashSet<string> ActiveSessionApps(DataFlow flow, Dictionary<int, string> nameByPid)
+    {
+        var apps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using var enumerator = new MMDeviceEnumerator();
+            foreach (var device in enumerator.EnumerateAudioEndPoints(flow, DeviceState.Active))
+            {
+                using (device)
+                {
+                    var sessions = device.AudioSessionManager.Sessions;
+                    for (var i = 0; i < sessions.Count; i++)
+                    {
+                        using var s = sessions[i];
+                        if (s.State != NAudio.CoreAudioApi.Interfaces.AudioSessionState.AudioSessionStateActive) continue;
+                        var pid = (int)s.GetProcessID;
+                        if (pid == 0 || pid == Environment.ProcessId) continue;
+                        if (nameByPid.TryGetValue(pid, out var name)) apps.Add(name);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Session scan ({flow}) failed: {ex.Message}");
+        }
+        return apps;
     }
 
     /// <summary>Names of apps that currently have an audio session on any output device (for the settings list).</summary>

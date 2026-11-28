@@ -42,9 +42,9 @@ public sealed class AppSettings
     public bool MicEnabled { get; set; } = true;
     /// <summary>WASAPI endpoint id; null means the default communications microphone.</summary>
     public string? MicDeviceId { get; set; }
-    public bool FriendEnabled { get; set; } = true;
-    /// <summary>Process name (without .exe) whose audio is the friend's voice track.</summary>
-    public string FriendApp { get; set; } = "Discord";
+    public bool VoiceEnabled { get; set; } = true;
+    /// <summary>Process name (without .exe) captured as the voice chat track; empty means detect automatically.</summary>
+    public string VoiceApp { get; set; } = "";
     public bool DesktopEnabled { get; set; } = true;
 
     // Behaviour
@@ -110,8 +110,8 @@ public sealed class AppSettings
         Fps = Fps is 30 or 60 or 120 ? Fps : 60;
         OutputHeight = OutputHeight is 0 or 720 or 1080 or 1440 ? OutputHeight : 0;
         MonitorIndex = Math.Max(0, MonitorIndex);
-        FriendApp = (FriendApp ?? "").Trim();
-        if (FriendApp.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) FriendApp = FriendApp[..^4];
+        VoiceApp = (VoiceApp ?? "").Trim();
+        if (VoiceApp.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) VoiceApp = VoiceApp[..^4];
         if (string.IsNullOrWhiteSpace(ClipsFolder))
             ClipsFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Rewind");
         if (string.IsNullOrWhiteSpace(Hotkey)) Hotkey = "Alt+X";
