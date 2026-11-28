@@ -10,7 +10,7 @@ namespace Rewind.Audio;
 /// </summary>
 public sealed class AudioCaptureManager : IDisposable
 {
-    private const int WatchdogMs = 3000;
+    private const int WatchdogMs = 1500;
 
     private readonly object _sync = new();
     private readonly Timer _watchdog;
@@ -45,22 +45,27 @@ public sealed class AudioCaptureManager : IDisposable
     private int _pendingCount;
 
     /// <summary>
-    /// The app to capture: the one from settings, or in automatic mode the detected one. A detected change must
-    /// hold for two checks in a row (about 6 s) so a short notification sound never steals the track.
+    /// The app to capture: the one from settings, or in automatic mode the detected one. A program that has just
+    /// taken the microphone (a call started) is switched to at once, so the first words of a call are not lost.
+    /// Any other change must hold for two checks in a row (about 3 s) so a notification sound never steals the track.
     /// </summary>
     private string? ResolveVoiceApp()
     {
         if (!_settings.VoiceEnabled) return null;
         if (!IsAutoVoice) return _settings.VoiceApp;
 
-        var detected = ProcessFinder.DetectVoiceApp(_voiceApp);
+        var detected = ProcessFinder.DetectVoiceApp(_voiceApp, out var detectedUsesMic);
         if (string.Equals(detected, _voiceApp, StringComparison.OrdinalIgnoreCase))
         {
             _pendingApp = null;
             return _voiceApp;
         }
         var currentGone = _voiceApp is null || ProcessFinder.FindRootProcess(_voiceApp) is null;
-        if (currentGone || detected is null && _voiceApp is null) return detected;
+        if (currentGone || detectedUsesMic || detected is null && _voiceApp is null)
+        {
+            _pendingApp = null;
+            return detected;
+        }
 
         if (string.Equals(detected, _pendingApp, StringComparison.OrdinalIgnoreCase)) _pendingCount++;
         else

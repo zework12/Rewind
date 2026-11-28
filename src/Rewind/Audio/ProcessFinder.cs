@@ -120,8 +120,9 @@ public static class ProcessFinder
     /// microphone wins (that is what a call does); next a known voice app that is playing sound; then any
     /// known voice app that is running. Ties keep <paramref name="current"/>. Returns null when nothing fits.
     /// </summary>
-    public static string? DetectVoiceApp(string? current)
+    public static string? DetectVoiceApp(string? current, out bool usesMicrophone)
     {
+        usesMicrophone = false;
         var all = Snapshot();
         var nameByPid = all.ToDictionary(p => p.Pid, p => p.Name);
         var running = new HashSet<string>(all.Select(p => p.Name), StringComparer.OrdinalIgnoreCase);
@@ -144,10 +145,13 @@ public static class ProcessFinder
         if (scores.Count == 0) return null;
 
         var best = scores.Values.Max();
-        if (current is not null && scores.TryGetValue(current, out var cur) && cur == best) return current;
-        return scores.Where(kv => kv.Value == best)
-            .OrderBy(kv => Array.FindIndex(KnownVoiceApps, k => k.Equals(kv.Key, StringComparison.OrdinalIgnoreCase)) is var i && i >= 0 ? i : int.MaxValue)
-            .First().Key;
+        var chosen = current is not null && scores.TryGetValue(current, out var cur) && cur == best
+            ? current
+            : scores.Where(kv => kv.Value == best)
+                .OrderBy(kv => Array.FindIndex(KnownVoiceApps, k => k.Equals(kv.Key, StringComparison.OrdinalIgnoreCase)) is var i && i >= 0 ? i : int.MaxValue)
+                .First().Key;
+        usesMicrophone = capturing.Contains(chosen);
+        return chosen;
     }
 
     private static HashSet<string> ActiveSessionApps(DataFlow flow, Dictionary<int, string> nameByPid)
