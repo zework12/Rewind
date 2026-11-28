@@ -1,0 +1,191 @@
+<Window x:Class="Rewind.Views.PlayerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Просмотр клипа — Rewind"
+        Width="1120" Height="800" MinWidth="780" MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BgBrush}"
+        Foreground="{StaticResource TextBrush}"
+        FontFamily="{StaticResource UiFont}"
+        UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+
+    <Window.Resources>
+        <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+        <!-- Toggle used for mute / solo on track strips -->
+        <Style x:Key="TrackToggle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="Background" Value="{StaticResource Surface2Brush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="MinWidth" Value="34" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Surface3Brush}" />
+                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Width" Value="38" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+
+        <Style x:Key="PlayerProgress" TargetType="ProgressBar">
+            <Setter Property="Height" Value="4" />
+            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Background" Value="{StaticResource Surface3Brush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid>
+                            <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="2" />
+                            <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" CornerRadius="2"
+                                    HorizontalAlignment="Left" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Video -->
+        <Border Grid.Row="0" Background="Black" ClipToBounds="True" MouseLeftButtonDown="OnVideoClick">
+            <Grid>
+                <MediaElement x:Name="Video" LoadedBehavior="Manual" UnloadedBehavior="Manual"
+                              ScrubbingEnabled="True" IsMuted="True" Volume="0" Stretch="Uniform"
+                              MediaOpened="OnMediaOpened" MediaFailed="OnMediaFailed" />
+                <Border x:Name="BusyOverlay" Background="#99000000" Visibility="Collapsed">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="320">
+                        <TextBlock x:Name="BusyText" Style="{StaticResource H2}" HorizontalAlignment="Center"
+                                   Text="Подготовка дорожек…" />
+                        <ProgressBar Style="{StaticResource PlayerProgress}" IsIndeterminate="False" x:Name="BusyProgress"
+                                     Margin="0,12,0,0" Minimum="0" Maximum="1" />
+                    </StackPanel>
+                </Border>
+                <TextBlock x:Name="VideoError" Visibility="Collapsed" Style="{StaticResource Muted}" FontSize="14"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" MaxWidth="520" />
+            </Grid>
+        </Border>
+
+        <!-- Seek bar -->
+        <Grid Grid.Row="1" Margin="20,14,20,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="CurrentTimeText" Text="0:00.0" MinWidth="64" VerticalAlignment="Center"
+                       FontSize="13" FontFamily="Consolas, Segoe UI" />
+            <Grid Grid.Column="1" Margin="12,0">
+                <Canvas x:Name="TrimCanvas" IsHitTestVisible="False" ClipToBounds="False">
+                    <Border x:Name="TrimBand" Height="16" CornerRadius="4" Background="{StaticResource AccentSoftBrush}"
+                            BorderBrush="{StaticResource AccentBrush}" BorderThickness="2,0,2,0" Visibility="Collapsed" />
+                </Canvas>
+                <Slider x:Name="Seek" Minimum="0" Maximum="1" SmallChange="1" LargeChange="5" Focusable="False"
+                        VerticalAlignment="Center" ValueChanged="OnSeekValueChanged" />
+            </Grid>
+            <TextBlock x:Name="TotalTimeText" Grid.Column="2" Text="0:00.0" MinWidth="64" TextAlignment="Right"
+                       VerticalAlignment="Center" FontSize="13" FontFamily="Consolas, Segoe UI"
+                       Foreground="{StaticResource MutedBrush}" />
+        </Grid>
+
+        <!-- Transport + trim + export -->
+        <Grid Grid.Row="2" Margin="14,8,20,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource IconButton}" Content="&#xE892;" ToolTip="Назад на 5 секунд (←)" Click="OnBack" />
+                <Button x:Name="PlayButton" Style="{StaticResource IconButton}" Content="&#xE768;" FontSize="18"
+                        ToolTip="Воспроизвести (Пробел)" Click="OnPlayPause" />
+                <Button Style="{StaticResource IconButton}" Content="&#xE893;" ToolTip="Вперёд на 5 секунд (→)" Click="OnForward" />
+            </StackPanel>
+
+            <WrapPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                <Button Content="Начало = текущая позиция" Margin="0,0,8,0" Focusable="False" Click="OnSetTrimStart"
+                        ToolTip="Отметить начало фрагмента для сохранения" />
+                <Button Content="Конец = текущая позиция" Margin="0,0,8,0" Focusable="False" Click="OnSetTrimEnd"
+                        ToolTip="Отметить конец фрагмента для сохранения" />
+                <Button x:Name="ResetTrimButton" Content="Весь клип" Style="{StaticResource GhostButton}" Focusable="False"
+                        Click="OnResetTrim" IsEnabled="False" Margin="0,0,10,0" />
+                <TextBlock x:Name="TrimText" Style="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="NoWrap" />
+            </WrapPanel>
+
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <CheckBox x:Name="KeepTracksBox" Style="{StaticResource Switch}" Content="Отдельные дорожки"
+                          VerticalAlignment="Center" Margin="0,0,14,0" Focusable="False"
+                          ToolTip="Помимо общего звука сохранить исходные дорожки без изменений" />
+                <Button x:Name="ExportButton" Style="{StaticResource AccentButton}" Content="Сохранить как…"
+                        Focusable="False" Click="OnExport" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Track strips -->
+        <ItemsControl x:Name="TrackStrips" Grid.Row="3" Margin="20,14,20,0" Focusable="False">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Rows="1" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <!-- Status -->
+        <Grid Grid.Row="4" Margin="20,12,20,16" MinHeight="26">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="StatusText" Style="{StaticResource Muted}" />
+                <ProgressBar x:Name="ExportProgress" Style="{StaticResource PlayerProgress}" Minimum="0" Maximum="1"
+                             Margin="0,6,0,0" MaxWidth="420" HorizontalAlignment="Left" Width="420" Visibility="Collapsed" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="ShowExportButton" Content="Показать в папке" Style="{StaticResource GhostButton}"
+                        Focusable="False" Visibility="Collapsed" Click="OnShowExport" />
+                <Button x:Name="CancelExportButton" Content="Отмена" Style="{StaticResource GhostButton}"
+                        Focusable="False" Visibility="Collapsed" Click="OnCancelExport" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

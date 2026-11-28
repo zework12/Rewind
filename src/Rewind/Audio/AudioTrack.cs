@@ -1,0 +1,113 @@
+﻿namespace Rewind.Audio;
+
+public enum TrackKind { Mic, Friend, Desktop }
+
+/// <summary>
+/// One recorded audio track: a lock-protected ring of interleaved 48 kHz stereo float samples.
+/// Capture sources write into it; the pacer drains it at real-time rate and fills gaps with silence.
+/// </summary>
+public sealed class AudioTrack
+{
+    public const int SampleRate = 48000;
+    public const int Channels = 2;
+
+    private const int Capacity = SampleRate * Channels * 2;            // 2 s
+    private const int MaxLatencySamples = SampleRate * Channels * 3 / 10; // 300 ms
+    private const int TargetLatencySamples = SampleRate * Channels / 20;  // 50 ms
+
+    private readonly float[] _ring = new float[Capacity];
+    private readonly object _sync = new();
+    private int _read;
+    private int _count;
+    private float _peak;
+
+    public AudioTrack(TrackKind kind) => Kind = kind;
+
+    public TrackKind Kind { get; }
+
+    /// <summary>Human-readable description of what is being captured right now (for the UI).</summary>
+    public string Status { get; set; } = "";
+
+    public bool IsEnabled { get; set; } = true;
+
+    /// <summary>Peak level since the last call, 0..1. Consumed by the UI meters.</summary>
+    public float TakePeak()
+    {
+        lock (_sync)
+        {
+            var p = _peak;
+            _peak = 0;
+            return p;
+        }
+    }
+
+    /// <summary>Total samples received from the capture source (diagnostics).</summary>
+    public long SamplesWritten { get; private set; }
+
+    public void Write(ReadOnlySpan<float> samples)
+    {
+        if (!IsEnabled) return;
+        lock (_sync)
+        {
+            SamplesWritten += samples.Length;
+            foreach (var s in samples)
+            {
+                var a = Math.Abs(s);
+                if (a > _peak) _peak = a;
+            }
+
+            if (samples.Length >= Capacity)
+            {
+                samples = samples[^Capacity..];
+                _read = 0;
+                _count = 0;
+            }
+            var overflow = _count + samples.Length - Capacity;
+            if (overflow > 0)
+            {
+                _read = (_read + overflow) % Capacity;
+                _count -= overflow;
+            }
+
+            var write = (_read + _count) % Capacity;
+            var first = Math.Min(samples.Length, Capacity - write);
+            samples[..first].CopyTo(_ring.AsSpan(write));
+            samples[first..].CopyTo(_ring);
+            _count += samples.Length;
+        }
+    }
+
+    /// <summary>Fills <paramref name="dest"/> with buffered audio, zero-padding when the source is behind.</summary>
+    public void Read(Span<float> dest)
+    {
+        lock (_sync)
+        {
+            // A device clock running faster than real time slowly piles up latency; cut it back.
+            if (_count > MaxLatencySamples)
+            {
+                var drop = _count - TargetLatencySamples;
+                drop -= drop % Channels;
+                _read = (_read + drop) % Capacity;
+                _count -= drop;
+            }
+
+            var n = Math.Min(dest.Length, _count);
+            var first = Math.Min(n, Capacity - _read);
+            _ring.AsSpan(_read, first).CopyTo(dest);
+            _ring.AsSpan(0, n - first).CopyTo(dest[first..]);
+            _read = (_read + n) % Capacity;
+            _count -= n;
+            dest[n..].Clear();
+        }
+    }
+
+    public void Clear()
+    {
+        lock (_sync)
+        {
+            _read = 0;
+            _count = 0;
+            _peak = 0;
+        }
+    }
+}
