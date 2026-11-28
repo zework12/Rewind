@@ -113,6 +113,16 @@ public static class ProcessFinder
         "SoundRecorder", "VoiceRecorder", "Idle", "System",
     };
 
+    /// <summary>
+    /// Voice processors and virtual audio devices hold the microphone all the time (NVIDIA Broadcast, Krisp,
+    /// Voicemeeter, SteelSeries Sonar …); they must never be mistaken for a call.
+    /// </summary>
+    private static readonly string[] AudioToolMarkers =
+        ["Broadcast", "RTX Voice", "Krisp", "Voicemeeter", "voicemod", "Sonar", "SteelSeries", "Nahimic", "audiorelay", "EqualizerAPO", "Wave Link", "WaveLink"];
+
+    private static bool IsAudioTool(string app) =>
+        NotVoiceApps.Contains(app) || AudioToolMarkers.Any(m => app.Contains(m, StringComparison.OrdinalIgnoreCase));
+
     public static IReadOnlyList<string> VoiceAppSuggestions => KnownVoiceApps;
 
     /// <summary>
@@ -132,7 +142,7 @@ public static class ProcessFinder
         var scores = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         void Add(string app, int points)
         {
-            if (NotVoiceApps.Contains(app)) return;
+            if (IsAudioTool(app)) return;
             scores[app] = scores.GetValueOrDefault(app) + points;
         }
 
