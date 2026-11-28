@@ -146,7 +146,8 @@ public partial class SettingsView : UserControl
         MicMeter.Value = Smooth(MicMeter.Value, a.Mic.TakePeak());
         VoiceMeter.Value = Smooth(VoiceMeter.Value, a.Voice.TakePeak());
         DesktopMeter.Value = Smooth(DesktopMeter.Value, a.Desktop.TakePeak());
-        MicStatus.Text = a.Mic.Status;
+        MicStatus.Text = a.MicWarning ?? a.Mic.Status;
+        MicStatus.Foreground = (System.Windows.Media.Brush)FindResource(a.MicWarning is null ? "MutedBrush" : "VoiceBrush");
         VoiceStatus.Text = a.Voice.Status;
         DesktopStatus.Text = a.Desktop.Status;
     }

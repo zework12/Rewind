@@ -18,6 +18,8 @@ public sealed class ReplayController : IDisposable
         Audio = new AudioCaptureManager(settings);
         Recorder = new ReplayRecorder(settings, Audio);
         _hotkey.Pressed += () => _ = SaveReplayAsync();
+        Audio.MicWarningRaised += text => System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
+            ToastWindow.Show("Микрофон не записывает голос", text, isError: true));
     }
 
     public AppSettings Settings { get; private set; }

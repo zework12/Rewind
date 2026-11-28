@@ -54,13 +54,16 @@ public sealed class AudioTrack
         {
             SamplesWritten += samples.Length;
             var any = false;
+            var loud = false;
             foreach (var s in samples)
             {
                 var a = Math.Abs(s);
                 if (a > _peak) _peak = a;
                 if (a > 0) any = true;
+                if (a > LoudThreshold) loud = true;
             }
             if (any) LastSignalTick = Environment.TickCount64;
+            if (loud) LastLoudTick = Environment.TickCount64;
 
             if (samples.Length >= Capacity)
             {
@@ -107,8 +110,18 @@ public sealed class AudioTrack
         }
     }
 
+    /// <summary>About −54 dBFS: speech clears it easily, a quiet room or a noise-suppressed mic does not.</summary>
+    private const float LoudThreshold = 0.002f;
+
+    /// <summary>Environment.TickCount64 of the last sample above speech level; 0 = none yet.</summary>
+    public long LastLoudTick { get; private set; }
+
     /// <summary>Forget signal history (a new device is attached).</summary>
-    public void ResetSignal() => LastSignalTick = 0;
+    public void ResetSignal()
+    {
+        LastSignalTick = 0;
+        LastLoudTick = 0;
+    }
 
     public void Clear()
     {

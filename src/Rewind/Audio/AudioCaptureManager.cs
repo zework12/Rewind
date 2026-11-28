@@ -55,6 +55,7 @@ public sealed class AudioCaptureManager : IDisposable
         if (!IsAutoVoice) return _settings.VoiceApp;
 
         var detected = ProcessFinder.DetectVoiceApp(_voiceApp, out var detectedUsesMic);
+        _voiceInCall = detectedUsesMic;
         if (string.Equals(detected, _voiceApp, StringComparison.OrdinalIgnoreCase))
         {
             _pendingApp = null;
@@ -150,6 +151,55 @@ public sealed class AudioCaptureManager : IDisposable
             Logger.Warn($"Mic start failed: {ex.Message}");
             Mic.Status = "Микрофон не найден";
         }
+    }
+
+    private bool _voiceInCall;
+    private long _callStartTick;
+    private string? _micWarningKind;
+
+    private const long SilentDeviceMs = 15_000;   // exact zeros this long: the device is muted or not in use
+    private const long QuietInCallMs = 90_000;    // a call in progress but no speech on the mic this long
+
+    /// <summary>Current microphone problem in plain words, or null when the microphone works.</summary>
+    public string? MicWarning { get; private set; }
+
+    /// <summary>Raised (on a worker thread) when a new microphone problem appears.</summary>
+    public event Action<string>? MicWarningRaised;
+
+    private void CheckMicHealth()
+    {
+        var now = Environment.TickCount64;
+        if (_voiceInCall) { if (_callStartTick == 0) _callStartTick = now; }
+        else _callStartTick = 0;
+
+        string? kind = null, text = null;
+        if (_settings.MicEnabled && _mic is { HasFaulted: false } && now - _micStartedTick > SilentDeviceMs)
+        {
+            var name = MicName(_micActiveId) ?? "Микрофон";
+            if (Mic.LastSignalTick == 0)
+            {
+                kind = "silent";
+                text = $"«{name}» не передаёт звук. Проверьте, не выключен ли микрофон на гарнитуре, или выберите другой в разделе «Запись и звук».";
+            }
+            else if (_callStartTick != 0)
+            {
+                var since = Math.Max(Math.Max(_callStartTick, _micStartedTick), Mic.LastLoudTick);
+                if (now - since > QuietInCallMs)
+                {
+                    kind = "quiet";
+                    text = $"Идёт разговор в {_voiceApp}, но «{name}» не слышит голос уже полторы минуты. Возможно, выбран не тот микрофон.";
+                }
+            }
+        }
+
+        MicWarning = text;
+        if (kind is not null && kind != _micWarningKind)
+        {
+            Logger.Warn($"Mic warning ({kind}): {text}");
+            try { MicWarningRaised?.Invoke(text!); }
+            catch (Exception ex) { Logger.Warn($"MicWarningRaised handler: {ex.Message}"); }
+        }
+        _micWarningKind = kind;
     }
 
     private string? _micActiveId;
@@ -279,6 +329,8 @@ public sealed class AudioCaptureManager : IDisposable
                         StartDesktop();
                     }
                 }
+
+                CheckMicHealth();
             }
         }
         catch (Exception ex)

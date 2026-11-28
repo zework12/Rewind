@@ -128,6 +128,7 @@ public partial class PlayerWindow : Window
             if (_duration == TimeSpan.Zero) SetDuration(_engine.Duration);
             BuildStrips(indices, streams);
             ApplyGains();
+            _ = LoadWaveformsAsync(wavs, ct);
         }
         catch (OperationCanceledException) { return; }
         catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException
@@ -268,7 +269,12 @@ public partial class PlayerWindow : Window
             }
         }
         if (!_dragging) UpdateSeekUi(pos);
-        foreach (var s in _strips) s.UpdateMeter(_engine?.TakePeak(s.EngineIndex) ?? 0);
+        var fraction = _duration > TimeSpan.Zero ? pos / _duration : 0;
+        foreach (var s in _strips)
+        {
+            s.UpdateMeter(_engine?.TakePeak(s.EngineIndex) ?? 0);
+            s.Waveform.SetPlayhead(fraction);
+        }
     }
 
     private void UpdateSeekUi(TimeSpan pos)
@@ -368,6 +374,25 @@ public partial class PlayerWindow : Window
 
     private Brush Res(string key) => (Brush)FindResource(key);
 
+    /// <summary>Fills each strip's waveform in the background; the player is usable before they appear.</summary>
+    private async Task LoadWaveformsAsync(IReadOnlyList<string> wavs, CancellationToken ct)
+    {
+        for (var n = 0; n < wavs.Count && n < _strips.Count; n++)
+        {
+            var path = wavs[n];
+            try
+            {
+                var peaks = await Task.Run(() => WaveformView.ComputePeaks(path, 2000, ct), ct);
+                _strips[n].Waveform.Peaks = peaks;
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex) when (ex is IOException or FormatException or InvalidDataException or ArgumentException)
+            {
+                Logger.Warn($"Waveform for track {n}: {ex.Message}");
+            }
+        }
+    }
+
     private bool AnySolo => _strips.Any(s => s.Solo);
 
     private bool IsAudible(TrackStrip s) => !s.Muted && (!AnySolo || s.Solo);
@@ -464,8 +489,17 @@ public partial class PlayerWindow : Window
             meterTrack.Children.Add(meterFill);
             _meter = meterFill;
 
+            Waveform = new WaveformView(color, owner.Res("TextBrush"), owner.Res("LineBrush"))
+            {
+                Height = 44,
+                Margin = new Thickness(0, 12, 0, 0),
+                ToolTip = "Щёлкните, чтобы перейти к этому месту",
+            };
+            Waveform.SeekRequested += f => _owner.SeekTo(TimeSpan.FromSeconds(f * _owner._duration.TotalSeconds));
+
             var stack = new StackPanel();
             stack.Children.Add(header);
+            stack.Children.Add(Waveform);
             stack.Children.Add(volRow);
             stack.Children.Add(meterTrack);
 
@@ -482,6 +516,7 @@ public partial class PlayerWindow : Window
         }
 
         public Border Root { get; }
+        public WaveformView Waveform { get; private set; } = null!;
         public int EngineIndex { get; }
         public int AudioIndex { get; }
         public string Name { get; }
@@ -489,7 +524,11 @@ public partial class PlayerWindow : Window
         public bool Solo => _solo.IsChecked == true;
         public double Volume => _volume.Value / 100.0;
 
-        public void SetDimmed(bool dimmed) => _meter.Opacity = dimmed ? 0.3 : 1;
+        public void SetDimmed(bool dimmed)
+        {
+            _meter.Opacity = dimmed ? 0.3 : 1;
+            Waveform.SetDimmed(dimmed);
+        }
 
         /// <summary>Peak → dBFS scale (−60…0 dB) with a gentle fall-off.</summary>
         public void UpdateMeter(float peak)
@@ -535,6 +574,9 @@ public partial class PlayerWindow : Window
     private void UpdateTrimBand()
     {
         ResetTrimButton.IsEnabled = HasTrim;
+        if (_duration > TimeSpan.Zero)
+            foreach (var s in _strips)
+                s.Waveform.SetTrim(HasTrim ? TrimFrom / _duration : 0, HasTrim ? TrimTo / _duration : 1);
         if (!HasTrim || _duration <= TimeSpan.Zero || Seek.ActualWidth < 20)
         {
             TrimBand.Visibility = Visibility.Collapsed;
