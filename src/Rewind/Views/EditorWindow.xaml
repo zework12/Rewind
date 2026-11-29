@@ -131,7 +131,9 @@
             </Border>
 
             <!-- Inspector -->
-            <Border Grid.Column="1" Margin="12,0,0,0" Style="{StaticResource Card}" Padding="20">
+            <Border Grid.Column="1" Margin="12,0,0,0" Style="{StaticResource Card}" Padding="0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+                              Padding="20">
                 <Grid>
                     <StackPanel x:Name="OverviewPanel">
                         <TextBlock Text="Проект" Style="{StaticResource H2}" />
@@ -167,15 +169,16 @@
                         </StackPanel>
                     </StackPanel>
                 </Grid>
+                </ScrollViewer>
             </Border>
         </Grid>
 
         <!-- Toolbar -->
         <Grid Grid.Row="2" Margin="16,10,16,8">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -187,7 +190,8 @@
                 <Button x:Name="RedoButton" Style="{StaticResource IconButton}" Content="&#xE7A6;" AutomationProperties.Name="Повторить" ToolTip="Повторить (Ctrl+Y)" Click="OnRedo" />
             </StackPanel>
 
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Margin="12,0">
                 <Button Style="{StaticResource IconButton}" Content="&#xE892;" AutomationProperties.Name="К предыдущему стыку" ToolTip="К предыдущему стыку (↑)" Click="OnPrevCut" />
                 <Button x:Name="PlayButton" Style="{StaticResource IconButton}" Content="&#xE768;" FontSize="18"
                         AutomationProperties.Name="Воспроизвести" ToolTip="Воспроизвести (Пробел)" Click="OnPlayPause" />
