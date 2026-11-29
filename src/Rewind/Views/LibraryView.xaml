@@ -38,6 +38,7 @@
                 </ControlTemplate>
             </ContextMenu.Template>
             <MenuItem Header="Открыть" Style="{StaticResource LibraryMenuItem}" FontWeight="Medium" Click="OnMenuOpen" />
+            <MenuItem Header="Добавить в монтаж" Style="{StaticResource LibraryMenuItem}" Click="OnMenuEdit" />
             <MenuItem Header="Показать в папке" Style="{StaticResource LibraryMenuItem}" Click="OnMenuReveal" />
             <MenuItem Header="Переименовать" Style="{StaticResource LibraryMenuItem}" Click="OnMenuRename" />
             <MenuItem Header="Удалить" Style="{StaticResource LibraryMenuItem}" Click="OnMenuDelete" />
@@ -117,7 +118,11 @@
                 <TextBlock x:Name="CountText" Style="{StaticResource Muted}" Margin="0,4,16,0"
                            TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
             </StackPanel>
-            <Button Grid.Column="1" Content="Открыть папку" VerticalAlignment="Center" Click="OnOpenFolder" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Монтаж" Margin="0,0,8,0" Click="OnOpenEditor"
+                        ToolTip="Видеоредактор: собрать ролик из нескольких клипов" />
+                <Button Content="Открыть папку" Click="OnOpenFolder" />
+            </StackPanel>
         </Grid>
 
         <!-- Inline notice (errors, delete confirmations) -->

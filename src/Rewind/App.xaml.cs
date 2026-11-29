@@ -48,6 +48,25 @@ public partial class App : Application
             return;
         }
 
+        var edittest = Array.IndexOf(args, "--edittest");
+        if (edittest >= 0 && edittest + 2 < args.Length)
+        {
+            Shutdown(await SelfTest.EditorExportAsync(args[edittest + 1], args[edittest + 2]));
+            return;
+        }
+
+        var editorOnly = Array.IndexOf(args, "--editor");
+        if (editorOnly >= 0)
+        {
+            // Standalone editor (for checks): no recorder, no tray.
+            ShutdownMode = ShutdownMode.OnLastWindowClose;
+            var standalone = AppSettings.Load();
+            standalone.IsTransient = true;
+            var editor = Rewind.Views.EditorWindow.Open(standalone, null, args.Skip(editorOnly + 1).Where(System.IO.File.Exists).ToArray());
+            if (args.Contains("--demo")) await editor.RunDemoAsync();
+            return;
+        }
+
         _mutex = new Mutex(true, MutexName, out var isFirst);
         if (!isFirst)
         {

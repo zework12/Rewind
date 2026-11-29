@@ -88,4 +88,49 @@ public static class SelfTest
         w.Close();
         await Task.Delay(200);
     }
+
+    /// <summary>
+    /// "Rewind.exe --edittest clip.mp4 out.mp4": builds a three-fragment edit from one clip (split, reorder,
+    /// muted system sound in one fragment), renders it and writes the probe of the result to edittest.txt.
+    /// </summary>
+    public static async Task<int> EditorExportAsync(string clip, string output)
+    {
+        var dir = Path.Combine(AppSettings.LocalDir, "selftest");
+        Directory.CreateDirectory(dir);
+        var report = new List<string> { $"edittest {DateTime.Now:O} {clip}" };
+        var code = 1;
+        try
+        {
+            var settings = AppSettings.Load();
+            settings.IsTransient = true;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var src = await Rewind.Editing.MediaSource.PrepareAsync(clip, null, CancellationToken.None);
+            report.Add($"prepared in {sw.ElapsedMilliseconds} ms: {src.Duration}, {src.Info.VideoWidth}x{src.Info.VideoHeight}@{src.Info.FrameRate}, " +
+                       $"lanes {string.Join(",", src.LaneWavs.Select(w => w is null ? "-" : "+"))}, thumbs {src.Thumbs.Count}, " +
+                       $"peaks {string.Join(",", src.LanePeaks.Select(p => p?.Length ?? 0))}");
+            var project = new Rewind.Editing.EditProject();
+            var d = src.Duration;
+            project.Append(new[] { Rewind.Editing.Segment.Create(src.Path, TimeSpan.FromSeconds(d.TotalSeconds * 0.1), TimeSpan.FromSeconds(d.TotalSeconds * 0.4)) });
+            project.SplitAt(TimeSpan.FromSeconds(d.TotalSeconds * 0.1));
+            project.Append(new[] { Rewind.Editing.Segment.Create(src.Path, TimeSpan.FromSeconds(d.TotalSeconds * 0.7), TimeSpan.FromSeconds(d.TotalSeconds * 0.8)) });
+            project.Move(project.Segments[2].Id, 0);
+            project.Replace(project.Segments[1].WithGain(Rewind.Editing.Lanes.System, 0));
+            report.Add($"edit: {string.Join(" | ", project.Segments.Select(s => $"{s.In.TotalSeconds:0.000}-{s.Out.TotalSeconds:0.000}"))}, total {project.Duration}");
+            sw.Restart();
+            var sources = new Dictionary<string, Rewind.Editing.MediaSource>(StringComparer.OrdinalIgnoreCase) { [src.Path] = src };
+            await Rewind.Editing.TimelineExporter.ExportAsync(project, sources, output, true, settings, null, CancellationToken.None);
+            var info = await Rewind.Utilities.ClipProbe.ProbeAsync(output);
+            report.Add($"exported in {sw.ElapsedMilliseconds} ms: {info.Duration}, {info.VideoWidth}x{info.VideoHeight}@{info.FrameRate}, " +
+                       $"audio {string.Join(", ", info.AudioStreams.Select(a => a.Title))}");
+            var diff = Math.Abs(((info.Duration ?? TimeSpan.Zero) - project.Duration).TotalMilliseconds);
+            report.Add($"duration diff {diff:0} ms");
+            code = diff < 150 && info.HasVideo && info.AudioStreams.Count >= 2 ? 0 : 2;
+        }
+        catch (Exception ex)
+        {
+            report.Add("ERROR " + ex);
+        }
+        File.WriteAllLines(Path.Combine(dir, "edittest.txt"), report);
+        return code;
+    }
 }

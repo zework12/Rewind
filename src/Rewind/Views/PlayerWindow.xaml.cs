@@ -675,6 +675,12 @@ public partial class PlayerWindow : Window
         return name + ".mp4";
     }
 
+    private void OnToEditor(object sender, RoutedEventArgs e)
+    {
+        if (_playing) SetPlaying(false);
+        EditorWindow.Open(_settings, this, _clipPath);
+    }
+
     private void OnCancelExport(object sender, RoutedEventArgs e) => _exportCts?.Cancel();
 
     private void OnShowExport(object sender, RoutedEventArgs e)

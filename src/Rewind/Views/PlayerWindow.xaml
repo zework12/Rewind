@@ -166,6 +166,8 @@
                 <CheckBox x:Name="KeepTracksBox" Style="{StaticResource Switch}" Content="Отдельные дорожки"
                           VerticalAlignment="Center" Margin="0,0,14,0" Focusable="False"
                           ToolTip="Помимо общего звука сохранить исходные дорожки без изменений" />
+                <Button Content="В монтаж" Margin="0,0,8,0" Focusable="False" Click="OnToEditor"
+                        ToolTip="Добавить клип на ленту видеоредактора" />
                 <Button x:Name="ExportButton" Style="{StaticResource AccentButton}" Content="Сохранить как…"
                         Focusable="False" Click="OnExport" />
             </StackPanel>

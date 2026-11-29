@@ -9,7 +9,8 @@ namespace Rewind.Utilities;
 public sealed record ClipAudioStream(int Index, string? Title, int Channels, int SampleRate);
 
 /// <summary>What ffmpeg reports about a clip: duration, video size and the audio streams.</summary>
-public sealed record ClipInfo(TimeSpan? Duration, int VideoWidth, int VideoHeight, IReadOnlyList<ClipAudioStream> AudioStreams)
+public sealed record ClipInfo(TimeSpan? Duration, int VideoWidth, int VideoHeight, IReadOnlyList<ClipAudioStream> AudioStreams,
+    double FrameRate = 0)
 {
     public bool HasVideo => VideoWidth > 0;
 }
@@ -28,6 +29,9 @@ public static partial class ClipProbe
 
     [GeneratedRegex(@",\s*(\d{2,5})x(\d{2,5})")]
     private static partial Regex SizeRx();
+
+    [GeneratedRegex(@"([\d.]+)\s*fps")]
+    private static partial Regex FpsRx();
 
     [GeneratedRegex(@"(\d+)\s*Hz")]
     private static partial Regex RateRx();
@@ -54,6 +58,7 @@ public static partial class ClipProbe
     {
         TimeSpan? duration = null;
         int width = 0, height = 0;
+        double fps = 0;
         var audio = new List<ClipAudioStream>();
 
         // Pending audio stream whose metadata block is being read.
@@ -101,6 +106,8 @@ public static partial class ClipProbe
                         width = int.Parse(sz.Groups[1].Value, CultureInfo.InvariantCulture);
                         height = int.Parse(sz.Groups[2].Value, CultureInfo.InvariantCulture);
                     }
+                    var f = FpsRx().Match(rest);
+                    if (f.Success) double.TryParse(f.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out fps);
                 }
                 else if (kind == "Audio")
                 {
@@ -126,7 +133,7 @@ public static partial class ClipProbe
             else if (key.Equals("handler_name", StringComparison.OrdinalIgnoreCase)) curHandler = value;
         }
         FlushAudio();
-        return new ClipInfo(duration, width, height, audio);
+        return new ClipInfo(duration, width, height, audio, fps);
     }
 
     /// <summary>Contract names by audio index: a:0 mix, a:1 mic, a:2 voice, a:3 desktop.</summary>

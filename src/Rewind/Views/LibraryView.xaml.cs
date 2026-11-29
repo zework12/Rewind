@@ -140,6 +140,14 @@ public partial class LibraryView : UserControl, IDisposable
         if (ClipOf(sender) is { } clip) OpenClip(clip);
     }
 
+    private void OnMenuEdit(object sender, RoutedEventArgs e)
+    {
+        if (ClipOf(sender) is { } clip && File.Exists(clip.Path))
+            EditorWindow.Open(_settings, Window.GetWindow(this), clip.Path);
+    }
+
+    private void OnOpenEditor(object sender, RoutedEventArgs e) => EditorWindow.Open(_settings, Window.GetWindow(this));
+
     private void OnMenuReveal(object sender, RoutedEventArgs e)
     {
         if (ClipOf(sender) is not { } clip) return;
