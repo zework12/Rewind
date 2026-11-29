@@ -1,4 +1,4 @@
-﻿using System.Collections.Specialized;
+using System.Collections.Specialized;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -112,7 +112,7 @@ public partial class LibraryView : UserControl, IDisposable
     {
         if (!File.Exists(clip.Path))
         {
-            ShowNotice($"Файл «{clip.FileName}» больше не существует.");
+            ShowNotice($"Файл «{clip.FileName}» больше не существует");
             Library.Rescan();
             return;
         }
@@ -187,7 +187,7 @@ public partial class LibraryView : UserControl, IDisposable
         try
         {
             Library.Delete(clip);
-            ShowNotice($"Клип «{clip.Title}» перемещён в корзину.");
+            ShowNotice($"Клип «{clip.Title}» перемещён в корзину");
         }
         catch (IOException ex)
         {

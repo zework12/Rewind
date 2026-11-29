@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -116,7 +116,7 @@ public partial class PlayerWindow : Window
         {
             HideBusy();
             _audioReady = true;
-            SetStatus("В клипе нет звуковых дорожек.");
+            SetStatus("В клипе нет звуковых дорожек");
             StartWhenReady();
             return;
         }
@@ -142,7 +142,7 @@ public partial class PlayerWindow : Window
             // Fall back to the video's own (mixed) sound.
             Video.IsMuted = false;
             Video.Volume = 1;
-            SetStatus("Раздельное прослушивание недоступно, воспроизводится общий звук клипа.");
+            SetStatus("Раздельное прослушивание недоступно, воспроизводится общий звук клипа");
         }
 
         HideBusy();
@@ -431,7 +431,7 @@ public partial class PlayerWindow : Window
 
             var dot = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = color,
                                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
-            var title = new TextBlock { Text = name, FontSize = 13.5, FontWeight = FontWeights.Medium,
+            var title = new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeights.Medium,
                                         TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
                                         Foreground = owner.Res("TextBrush"), ToolTip = name };
             _mute = new ToggleButton { Style = toggleStyle, Content = "", FontFamily = iconFont, FontSize = 13,
@@ -461,7 +461,7 @@ public partial class PlayerWindow : Window
             _volume = new Slider { Minimum = 0, Maximum = 200, Value = 100, SmallChange = 5, LargeChange = 10,
                                    Foreground = color, Focusable = false, VerticalAlignment = VerticalAlignment.Center,
                                    ToolTip = "Громкость дорожки. Двойной щелчок — 100 %" };
-            _percent = new TextBlock { Text = "100 %", Width = 48, TextAlignment = TextAlignment.Right, FontSize = 12.5,
+            _percent = new TextBlock { Text = "100 %", Width = 48, TextAlignment = TextAlignment.Right, FontSize = 13,
                                        Foreground = owner.Res("MutedBrush"), VerticalAlignment = VerticalAlignment.Center };
             _volume.ValueChanged += (_, e) =>
             {
@@ -509,7 +509,7 @@ public partial class PlayerWindow : Window
                 BorderBrush = owner.Res("LineBrush"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(14, 12, 14, 12),
+                Padding = new Thickness(16, 12, 16, 12),
                 Margin = new Thickness(0, 0, isLast ? 0 : 10, 0),
                 Child = stack,
             };
@@ -554,7 +554,7 @@ public partial class PlayerWindow : Window
         var t = Position;
         if (t <= (_trimStart ?? TimeSpan.Zero) + TimeSpan.FromMilliseconds(200))
         {
-            SetStatus("Конец фрагмента должен быть позже начала.");
+            SetStatus("Конец фрагмента должен быть позже начала");
             return;
         }
         _trimEnd = t;
@@ -646,7 +646,7 @@ public partial class PlayerWindow : Window
         }
         catch (OperationCanceledException)
         {
-            if (!_lifetime.IsCancellationRequested) SetStatus("Сохранение отменено.");
+            if (!_lifetime.IsCancellationRequested) SetStatus("Сохранение отменено");
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or InvalidDataException
                                        or UnauthorizedAccessException or InvalidOperationException

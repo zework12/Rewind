@@ -117,7 +117,7 @@ public partial class EditorWindow : Window
                                        or NAudio.MmException)
         {
             Logger.Error("Editor: audio output unavailable", ex);
-            SetStatus("Устройство вывода звука недоступно, просмотр будет без звука.", error: true);
+            SetStatus("Устройство вывода звука недоступно, просмотр будет без звука", error: true);
         }
 
         if (File.Exists(EditProject.DefaultPath))
@@ -187,8 +187,8 @@ public partial class EditorWindow : Window
         _project.Append(added);
         if (fit) _timeline.ZoomToFit();
         SetStatus(added.Count == 1
-            ? $"Добавлен клип «{_sources[added[0].Source].Title}»."
-            : $"Добавлено клипов: {added.Count}.");
+            ? $"Добавлен клип «{_sources[added[0].Source].Title}»"
+            : $"Добавлено клипов: {added.Count}");
     }
 
     private async Task<MediaSource?> PrepareSourceAsync(string path)
@@ -456,9 +456,9 @@ public partial class EditorWindow : Window
         {
             var i = _project.IndexAt(pos);
             if (i >= 0) _timeline.Select(_project.Segments[i].Id);
-            SetStatus($"Фрагмент разрезан на {TimeFormat.ClockPrecise(pos)}.");
+            SetStatus($"Фрагмент разрезан на {TimeFormat.ClockPrecise(pos)}");
         }
-        else if (_project.Segments.Count > 0) SetStatus("Здесь уже есть стык или фрагмент получится слишком коротким.");
+        else if (_project.Segments.Count > 0) SetStatus("Здесь уже есть стык или фрагмент получится слишком коротким");
     }
 
     private void OnDelete(object sender, RoutedEventArgs e) => DeleteSelected();
@@ -579,7 +579,7 @@ public partial class EditorWindow : Window
         LaneHeaders.Height = TimelineView.TotalHeight;
         LaneHeaders.Width = 168;
 
-        var video = new TextBlock { Text = "Видео", FontSize = 12.5, FontWeight = FontWeights.Medium };
+        var video = new TextBlock { Text = "Видео", FontSize = 13, FontWeight = FontWeights.Medium };
         Canvas.SetTop(video, TimelineView.LaneTop(0) + 8);
         LaneHeaders.Children.Add(video);
 
@@ -596,14 +596,14 @@ public partial class EditorWindow : Window
 
             var dot = new Ellipse { Width = 8, Height = 8, Fill = Res(Lanes.BrushKeys[l]), Margin = new Thickness(0, 0, 8, 0),
                                     VerticalAlignment = VerticalAlignment.Center };
-            var name = new TextBlock { Text = Lanes.Names[l], FontSize = 12.5, FontWeight = FontWeights.Medium,
+            var name = new TextBlock { Text = Lanes.Names[l], FontSize = 13, FontWeight = FontWeights.Medium,
                                        VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
             var muteGlyph = new TextBlock { Text = "", FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 13 };
             var mute = new ToggleButton { Style = (Style)FindResource("LaneToggle"), Content = muteGlyph, ToolTip = "Выключить дорожку" };
             var slider = new Slider { Minimum = 0, Maximum = 200, Value = 100, Foreground = Res(Lanes.BrushKeys[l]),
                                       Focusable = false, Margin = new Thickness(0, 4, 0, 0),
                                       ToolTip = "Громкость дорожки во всём монтаже. Двойной щелчок — 100 %" };
-            var percent = new TextBlock { Text = "100 %", FontSize = 11.5, Width = 42, TextAlignment = TextAlignment.Right,
+            var percent = new TextBlock { Text = "100 %", FontSize = 12, Width = 42, TextAlignment = TextAlignment.Right,
                                           Foreground = Res("MutedBrush"), VerticalAlignment = VerticalAlignment.Center,
                                           Margin = new Thickness(0, 4, 0, 0), FontFamily = (FontFamily)FindResource("MonoFont") };
             Grid.SetColumn(name, 1);
@@ -667,7 +667,7 @@ public partial class EditorWindow : Window
             var cap = new Border { Style = (Style)FindResource("Keycap"),
                                    Child = new TextBlock { Text = key, Style = (Style)FindResource("KeyText") } };
             row.Children.Add(cap);
-            row.Children.Add(new TextBlock { Text = what, FontSize = 12.5, Foreground = Res("MutedBrush"),
+            row.Children.Add(new TextBlock { Text = what, FontSize = 13, Foreground = Res("MutedBrush"),
                                              VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
             KeysPanel.Children.Add(row);
         }
@@ -692,8 +692,8 @@ public partial class EditorWindow : Window
             var name = new StackPanel { Orientation = Orientation.Horizontal };
             name.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = Res(Lanes.BrushKeys[l]), Margin = new Thickness(0, 0, 8, 0),
                                             VerticalAlignment = VerticalAlignment.Center });
-            name.Children.Add(new TextBlock { Text = Lanes.Names[l], FontSize = 12.5 });
-            var percent = new TextBlock { Text = "100 %", FontSize = 11.5, Foreground = Res("MutedBrush"),
+            name.Children.Add(new TextBlock { Text = Lanes.Names[l], FontSize = 13 });
+            var percent = new TextBlock { Text = "100 %", FontSize = 12, Foreground = Res("MutedBrush"),
                                           FontFamily = (FontFamily)FindResource("MonoFont") };
             var slider = new Slider { Minimum = 0, Maximum = 200, Value = 100, Foreground = Res(Lanes.BrushKeys[l]),
                                       Focusable = false, Margin = new Thickness(0, 4, 0, 0),
@@ -803,7 +803,7 @@ public partial class EditorWindow : Window
         }
         catch (OperationCanceledException)
         {
-            if (!_lifetime.IsCancellationRequested) SetStatus("Сохранение отменено.");
+            if (!_lifetime.IsCancellationRequested) SetStatus("Сохранение отменено");
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or InvalidDataException
                                        or UnauthorizedAccessException or InvalidOperationException

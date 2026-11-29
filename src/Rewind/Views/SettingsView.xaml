@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="Rewind.Views.SettingsView"
+<UserControl x:Class="Rewind.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Foreground="{StaticResource TextBrush}">
@@ -23,25 +23,25 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="32,0,32,32" MaxWidth="880" HorizontalAlignment="Left">
             <TextBlock Text="Запись и звук" Style="{StaticResource H1}" />
-            <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,22" FontSize="13.5"
+            <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,24" FontSize="14"
                        Text="Rewind непрерывно записывает последние минуты экрана в кольцевой буфер. Каждый источник звука записывается на отдельную дорожку, что позволяет прослушивать и сводить их независимо." />
 
             <!-- Audio tracks -->
             <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                 <StackPanel>
                     <TextBlock Text="Звуковые дорожки" Style="{StaticResource H2}" />
-                    <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,14"
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,16"
                                Text="Индикаторы показывают уровень сигнала в реальном времени." />
 
                     <!-- Mic -->
-                    <Grid Margin="0,6,0,14">
+                    <Grid Margin="0,8,0,16">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="4" CornerRadius="2" Background="{StaticResource MicBrush}" Margin="0,0,14,0" />
+                        <Border Width="4" CornerRadius="2" Background="{StaticResource MicBrush}" Margin="0,0,16,0" />
                         <StackPanel Grid.Column="1">
                             <TextBlock Text="Микрофон" Style="{StaticResource RowLabel}" FontWeight="Medium" />
                             <TextBlock x:Name="MicStatus" Style="{StaticResource Muted}" Margin="0,2,0,8" />
@@ -54,14 +54,14 @@
                     </Grid>
 
                     <!-- Voice -->
-                    <Grid Margin="0,6,0,14">
+                    <Grid Margin="0,8,0,16">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="4" CornerRadius="2" Background="{StaticResource VoiceBrush}" Margin="0,0,14,0" />
+                        <Border Width="4" CornerRadius="2" Background="{StaticResource VoiceBrush}" Margin="0,0,16,0" />
                         <StackPanel Grid.Column="1">
                             <TextBlock Text="Голосовой чат" Style="{StaticResource RowLabel}" FontWeight="Medium" />
                             <TextBlock x:Name="VoiceStatus" Style="{StaticResource Muted}" Margin="0,2,0,8" />
@@ -74,13 +74,13 @@
                     </Grid>
 
                     <!-- Desktop -->
-                    <Grid Margin="0,6,0,4">
+                    <Grid Margin="0,8,0,4">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="4" CornerRadius="2" Background="{StaticResource DesktopBrush}" Margin="0,0,14,0" />
+                        <Border Width="4" CornerRadius="2" Background="{StaticResource DesktopBrush}" Margin="0,0,16,0" />
                         <StackPanel Grid.Column="1">
                             <TextBlock Text="Системный звук" Style="{StaticResource RowLabel}" FontWeight="Medium" />
                             <TextBlock x:Name="DesktopStatus" Style="{StaticResource Muted}" Margin="0,2,0,8" />
@@ -90,7 +90,7 @@
                                   Click="OnSettingChanged" />
                     </Grid>
 
-                    <TextBlock Style="{StaticResource Muted}" Margin="18,14,0,0"
+                    <TextBlock Style="{StaticResource Muted}" Margin="16,16,0,0"
                                Text="Звук голосового чата записывается из одной программы и исключается из системной дорожки. В режиме «Автоматически» Rewind сам определяет программу разговора: приоритет у той, что использует микрофон, затем у запущенных Discord, TeamSpeak, Telegram и других мессенджеров." />
                 </StackPanel>
             </Border>
@@ -99,11 +99,11 @@
             <Border Style="{StaticResource Card}" Margin="0,0,0,16">
                 <StackPanel>
                     <TextBlock Text="Повтор" Style="{StaticResource H2}" Margin="0,0,0,12" />
-                    <DockPanel Margin="0,6">
+                    <DockPanel Margin="0,8">
                         <ComboBox x:Name="BufferLength" DockPanel.Dock="Right" Style="{StaticResource Field}" SelectionChanged="OnSettingChanged" />
                         <TextBlock Text="Длина повтора" Style="{StaticResource RowLabel}" />
                     </DockPanel>
-                    <DockPanel Margin="0,6">
+                    <DockPanel Margin="0,8">
                         <Button x:Name="HotkeyBox" DockPanel.Dock="Right" Width="260" VerticalAlignment="Center" Margin="16,0,0,0" Click="OnHotkeyClick"
                                 PreviewKeyDown="OnHotkeyKeyDown" LostKeyboardFocus="OnHotkeyLostFocus" />
                         <StackPanel>
@@ -111,7 +111,7 @@
                             <TextBlock x:Name="HotkeyNote" Style="{StaticResource Muted}" Margin="0,2,0,0" />
                         </StackPanel>
                     </DockPanel>
-                    <DockPanel Margin="0,6">
+                    <DockPanel Margin="0,8">
                         <Button DockPanel.Dock="Right" Content="Изменить…" Click="OnPickFolder" Margin="10,0,0,0" />
                         <Button DockPanel.Dock="Right" Content="Открыть" Click="OnOpenFolder" Margin="10,0,0,0" />
                         <StackPanel>
@@ -127,23 +127,23 @@
                 <StackPanel>
                     <TextBlock Text="Видео" Style="{StaticResource H2}" />
                     <TextBlock x:Name="VideoNote" Style="{StaticResource Muted}" Margin="0,4,0,12" />
-                    <DockPanel Margin="0,6">
+                    <DockPanel Margin="0,8">
                         <ComboBox x:Name="FpsBox" DockPanel.Dock="Right" Style="{StaticResource Field}" SelectionChanged="OnSettingChanged" />
                         <TextBlock Text="Частота кадров" Style="{StaticResource RowLabel}" />
                     </DockPanel>
-                    <DockPanel Margin="0,6">
+                    <DockPanel Margin="0,8">
                         <ComboBox x:Name="ResolutionBox" DockPanel.Dock="Right" Style="{StaticResource Field}" SelectionChanged="OnSettingChanged" />
                         <TextBlock Text="Разрешение" Style="{StaticResource RowLabel}" />
                     </DockPanel>
-                    <DockPanel Margin="0,6">
+                    <DockPanel Margin="0,8">
                         <ComboBox x:Name="QualityBox" DockPanel.Dock="Right" Style="{StaticResource Field}" SelectionChanged="OnSettingChanged" />
                         <TextBlock Text="Качество" Style="{StaticResource RowLabel}" />
                     </DockPanel>
-                    <DockPanel Margin="0,6">
+                    <DockPanel Margin="0,8">
                         <ComboBox x:Name="EncoderBox" DockPanel.Dock="Right" Style="{StaticResource Field}" SelectionChanged="OnSettingChanged" />
                         <TextBlock Text="Кодирование" Style="{StaticResource RowLabel}" />
                     </DockPanel>
-                    <DockPanel Margin="0,6">
+                    <DockPanel Margin="0,8">
                         <ComboBox x:Name="MonitorBox" DockPanel.Dock="Right" Style="{StaticResource Field}" SelectionChanged="OnSettingChanged" />
                         <TextBlock Text="Экран" Style="{StaticResource RowLabel}" />
                     </DockPanel>
@@ -163,7 +163,7 @@
                     <CheckBox x:Name="SoundBox" Style="{StaticResource Switch}" Margin="0,10,0,4" Click="OnSettingChanged">
                         <TextBlock Text="Звуковой сигнал при сохранении" Style="{StaticResource RowLabel}" />
                     </CheckBox>
-                    <TextBlock Style="{StaticResource Muted}" Margin="0,14,0,0"
+                    <TextBlock Style="{StaticResource Muted}" Margin="0,16,0,0"
                                Text="Закрытие окна не останавливает запись: Rewind продолжает работать в области уведомлений. Завершить работу можно через значок в этой области." />
                 </StackPanel>
             </Border>

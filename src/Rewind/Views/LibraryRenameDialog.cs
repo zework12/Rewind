@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -28,7 +28,7 @@ public sealed class LibraryRenameDialog : Window
         _box = new TextBox { Text = currentTitle, Margin = new Thickness(0, 8, 0, 0) };
         _error = new TextBlock
         {
-            Foreground = (Brush)FindResource("AccentBrush"), FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+            Foreground = (Brush)FindResource("AccentBrush"), FontSize = 13, TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed,
         };
         var ok = new Button { Content = "Переименовать", Style = (Style)FindResource("AccentButton"), IsDefault = true,
@@ -53,7 +53,7 @@ public sealed class LibraryRenameDialog : Window
         caption.Children.Add(new TextBlock
         {
             Text = Title, Margin = new Thickness(20, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
-            FontSize = 13.5, FontWeight = FontWeights.Medium,
+            FontSize = 14, FontWeight = FontWeights.Medium,
         });
         var close = new Button { Content = "\uE8BB", ToolTip = "Закрыть", Style = (Style)FindResource("CloseCaptionButton"),
                                  HorizontalAlignment = HorizontalAlignment.Right, IsCancel = false };

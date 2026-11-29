@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="Rewind.Views.LibraryView"
+<UserControl x:Class="Rewind.Views.LibraryView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:Rewind.Views"
@@ -70,22 +70,22 @@
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"
                                RenderOptions.BitmapScalingMode="HighQuality" />
-                        <Border x:Name="PlayHint" Width="46" Height="46" CornerRadius="23" Background="#B3000000"
+                        <Border x:Name="PlayHint" Width="48" Height="48" CornerRadius="24" Background="#B3000000"
                                 HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
                             <TextBlock Text="&#xE768;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="White"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3,0,0,0" />
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4,0,0,0" />
                         </Border>
-                        <Border x:Name="DurationBadge" Background="#CC0F0F10" CornerRadius="4" Padding="6,2"
+                        <Border x:Name="DurationBadge" Background="#CC0F0F10" CornerRadius="4" Padding="8,2"
                                 HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8">
-                            <TextBlock Text="{Binding DurationText}" Foreground="#EDEDED" FontSize="11.5" FontFamily="{StaticResource MonoFont}" />
+                            <TextBlock Text="{Binding DurationText}" Foreground="#EDEDED" FontSize="12" FontFamily="{StaticResource MonoFont}" />
                         </Border>
                     </Grid>
 
-                    <StackPanel Margin="14,11,14,13">
-                        <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="Medium"
+                    <StackPanel Margin="16,12,16,12">
+                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Medium"
                                    TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextBrush}" />
                         <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" TextWrapping="NoWrap"
-                                   TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
+                                   TextTrimming="CharacterEllipsis" Margin="0,4,0,0" />
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -108,7 +108,7 @@
         </Grid.RowDefinitions>
 
         <!-- Header -->
-        <Grid Margin="0,0,14,18">
+        <Grid Margin="0,0,16,16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -128,7 +128,7 @@
         <!-- Inline notice (errors, delete confirmations) -->
         <Border x:Name="Notice" Grid.Row="1" Visibility="Collapsed" Background="{StaticResource Surface2Brush}"
                 BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8"
-                Padding="12,8" Margin="0,0,14,14">
+                Padding="12,8" Margin="0,0,16,16">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -136,7 +136,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock x:Name="NoticeText" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Content="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="11"
-                        Style="{StaticResource GhostButton}" Padding="6,4" Click="OnCloseNotice" ToolTip="Скрыть" />
+                        Style="{StaticResource GhostButton}" Padding="8,4" Click="OnCloseNotice" ToolTip="Скрыть" />
             </Grid>
         </Border>
 
@@ -144,7 +144,7 @@
         <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled" Focusable="False" SizeChanged="OnScrollerSizeChanged">
             <ItemsControl x:Name="ClipsList" ItemTemplate="{StaticResource ClipTemplate}" Focusable="False"
-                          Padding="0,0,0,14">
+                          Padding="0,0,0,16">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid VerticalAlignment="Top"
@@ -155,10 +155,10 @@
         </ScrollViewer>
 
         <!-- Empty state -->
-        <StackPanel x:Name="EmptyState" Grid.Row="2" Visibility="Collapsed" MaxWidth="460" Margin="0,0,14,60"
+        <StackPanel x:Name="EmptyState" Grid.Row="2" Visibility="Collapsed" MaxWidth="460" Margin="0,0,16,60"
                     HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock Text="&#xE714;" FontFamily="{StaticResource IconFont}" FontSize="34"
-                       Foreground="{StaticResource Surface3Brush}" HorizontalAlignment="Center" Margin="0,0,0,14" />
+                       Foreground="{StaticResource Surface3Brush}" HorizontalAlignment="Center" Margin="0,0,0,16" />
             <TextBlock Text="Сохранённых клипов пока нет" Style="{StaticResource H2}" HorizontalAlignment="Center" />
             <TextBlock x:Name="EmptyHint" Style="{StaticResource Muted}" TextAlignment="Center" Margin="0,8,0,0"
                        FontSize="13" LineHeight="20" />

@@ -307,11 +307,11 @@ public sealed class TimelineView : FrameworkElement
         }
         if (width > 40 && src is not null)
         {
-            var title = Text(src.Title, UiMedium, 11.5, _text);
+            var title = Text(src.Title, UiMedium, 12, _text);
             title.MaxTextWidth = Math.Max(10, width - 16);
             title.MaxLineCount = 1;
             title.Trimming = TextTrimming.CharacterEllipsis;
-            var len = Text(Length(s.Length), MonoFace, 10.5, _muted);
+            var len = Text(Length(s.Length), MonoFace, 11, _muted);
             var chipW = Math.Min(width - 8, Math.Max(title.Width, len.Width) + 12);
             var chipX = Math.Max(left + 4, Math.Min(4, left + width - chipW - 4));
             dc.DrawRoundedRectangle(_chip, null, new Rect(chipX, vr.Top + 4, chipW, 36), 4, 4);
