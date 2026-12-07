@@ -1,4 +1,4 @@
-<UserControl x:Class="Rewind.Views.LibraryView"
+﻿<UserControl x:Class="Rewind.Views.LibraryView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:Rewind.Views"
@@ -28,7 +28,7 @@
             </Setter>
         </Style>
 
-        <ContextMenu x:Key="ClipMenu" x:Shared="True">
+        <ContextMenu x:Key="ClipMenu" x:Shared="True" Opened="OnClipMenuOpened">
             <ContextMenu.Template>
                 <ControlTemplate TargetType="ContextMenu">
                     <Border Background="{StaticResource Surface2Brush}" BorderBrush="{StaticResource LineBrush}"
@@ -37,11 +37,16 @@
                     </Border>
                 </ControlTemplate>
             </ContextMenu.Template>
-            <MenuItem Header="Открыть" Style="{StaticResource LibraryMenuItem}" FontWeight="Medium" Click="OnMenuOpen" />
-            <MenuItem Header="Добавить в монтаж" Style="{StaticResource LibraryMenuItem}" Click="OnMenuEdit" />
+            <MenuItem Header="Открыть в новом проекте" Style="{StaticResource LibraryMenuItem}" FontWeight="Medium" Click="OnMenuOpen" />
+            <MenuItem Header="Добавить в открытый проект" Style="{StaticResource LibraryMenuItem}" Click="OnMenuEdit" />
             <MenuItem Header="Показать в папке" Style="{StaticResource LibraryMenuItem}" Click="OnMenuReveal" />
             <MenuItem Header="Переименовать" Style="{StaticResource LibraryMenuItem}" Click="OnMenuRename" />
             <MenuItem Header="Удалить" Style="{StaticResource LibraryMenuItem}" Click="OnMenuDelete" />
+            <Separator Style="{StaticResource AppMenuSeparator}" Tag="share" />
+            <MenuItem Header="Скопировать файл для отправки" Style="{StaticResource LibraryMenuItem}" Tag="share" Click="OnMenuCopyFile" />
+            <MenuItem Header="Сжать до 10 МБ и скопировать" Style="{StaticResource LibraryMenuItem}" Tag="share" Click="OnMenuCompress10" />
+            <MenuItem Header="Сжать до 50 МБ и скопировать" Style="{StaticResource LibraryMenuItem}" Tag="share" Click="OnMenuCompress50" />
+            <MenuItem Header="Вертикальный ролик для TikTok и Shorts" Style="{StaticResource LibraryMenuItem}" Tag="vertical" Click="OnMenuVertical" />
         </ContextMenu>
 
         <Style x:Key="ClipCard" TargetType="Border">
@@ -70,10 +75,12 @@
                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"
                                RenderOptions.BitmapScalingMode="HighQuality" />
-                        <Border x:Name="PlayHint" Width="48" Height="48" CornerRadius="24" Background="#B3000000"
+                        <Border x:Name="PlayHint" CornerRadius="8" Background="#CC0F0F10" Padding="12,6"
                                 HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0">
-                            <TextBlock Text="&#xE768;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="White"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4,0,0,0" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8B3;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="White" VerticalAlignment="Center" />
+                                <TextBlock Text="В монтаж" Foreground="White" FontSize="13" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
                         </Border>
                         <Border x:Name="DurationBadge" Background="#CC0F0F10" CornerRadius="4" Padding="8,2"
                                 HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8">
@@ -98,70 +105,148 @@
                 </Trigger>
             </DataTemplate.Triggers>
         </DataTemplate>
+        <ContextMenu x:Key="ProjectMenu" x:Shared="True">
+            <ContextMenu.Template>
+                <ControlTemplate TargetType="ContextMenu">
+                    <Border Background="{StaticResource Surface2Brush}" BorderBrush="{StaticResource LineBrush}"
+                            BorderThickness="1" CornerRadius="8" Padding="4" MinWidth="190">
+                        <ItemsPresenter />
+                    </Border>
+                </ControlTemplate>
+            </ContextMenu.Template>
+            <MenuItem Header="Открыть" Style="{StaticResource LibraryMenuItem}" FontWeight="Medium" Click="OnProjectOpen" />
+            <MenuItem Header="Переименовать" Style="{StaticResource LibraryMenuItem}" Click="OnProjectRename" />
+            <MenuItem Header="Дублировать" Style="{StaticResource LibraryMenuItem}" Click="OnProjectDuplicate" />
+            <MenuItem Header="Удалить" Style="{StaticResource LibraryMenuItem}" Click="OnProjectDelete" />
+        </ContextMenu>
+
+        <Style x:Key="CreateCard" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource PrimaryFillBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource OnPrimaryBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="14">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#D6D6D6" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="ProjectTemplate">
+            <Border Style="{StaticResource ClipCard}" ContextMenu="{StaticResource ProjectMenu}" Cursor="Hand"
+                    MouseLeftButtonUp="OnProjectClick" ToolTip="{Binding Name}">
+                <StackPanel>
+                    <Grid Background="{StaticResource Surface2Brush}" SizeChanged="OnThumbSizeChanged" Height="120">
+                        <TextBlock Text="&#xE8B3;" FontFamily="{StaticResource IconFont}" FontSize="24"
+                                   Foreground="{StaticResource Surface3Brush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Image Source="{Binding Thumb}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" />
+                        <Border Background="#CC0F0F10" CornerRadius="4" Padding="8,2"
+                                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8">
+                            <TextBlock Text="{Binding DurationText}" Foreground="#EDEDED" FontSize="12" FontFamily="{StaticResource MonoFont}" />
+                        </Border>
+                    </Grid>
+                    <StackPanel Margin="14,10,14,12">
+                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Muted}" TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis" Margin="0,4,0,0" FontSize="12" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
-    <Grid Margin="32,0,16,0">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                  Focusable="False" SizeChanged="OnScrollerSizeChanged" Padding="32,0,16,0">
+        <StackPanel Margin="0,0,16,24">
+            <!-- New project -->
+            <Button x:Name="CreateButton" Style="{StaticResource CreateCard}" Height="148" Click="OnCreateProject"
+                    AutomationProperties.Name="Создать проект">
+                <StackPanel Orientation="Horizontal">
+                    <Border Width="44" Height="44" CornerRadius="22" Background="{StaticResource OnPrimaryBrush}" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="18"
+                                   Foreground="{StaticResource PrimaryFillBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Создать проект" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="Medium" />
+                        <TextBlock Text="Монтаж из повторов: текст, музыка, переходы, эффекты" FontSize="13" Opacity="0.7" Margin="0,2,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </Button>
 
-        <!-- Header -->
-        <Grid Margin="0,0,16,16">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel>
-                <TextBlock Text="Библиотека" Style="{StaticResource H1}" />
-                <TextBlock x:Name="CountText" Style="{StaticResource Muted}" Margin="0,4,16,0"
-                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="Монтаж" Margin="0,0,8,0" Click="OnOpenEditor"
-                        ToolTip="Видеоредактор: собрать ролик из нескольких клипов" />
-                <Button Content="Открыть папку" Click="OnOpenFolder" />
-            </StackPanel>
-        </Grid>
+            <!-- Projects -->
+            <Grid Margin="0,28,0,12">
+                <TextBlock Text="Проекты" Style="{StaticResource H2}" FontSize="18" VerticalAlignment="Center" />
+                <TextBlock x:Name="ProjectsCount" Style="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+            <ItemsControl x:Name="ProjectsList" ItemTemplate="{StaticResource ProjectTemplate}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid VerticalAlignment="Top" Columns="{Binding ProjectColumns, ElementName=Root}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <TextBlock x:Name="ProjectsEmpty" Style="{StaticResource Muted}" Margin="0,0,0,8"
+                       Text="Проектов пока нет. Создайте проект или откройте повтор ниже: он сразу появится в монтаже." />
 
-        <!-- Inline notice (errors, delete confirmations) -->
-        <Border x:Name="Notice" Grid.Row="1" Visibility="Collapsed" Background="{StaticResource Surface2Brush}"
-                BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8"
-                Padding="12,8" Margin="0,0,16,16">
-            <Grid>
+            <!-- Replays -->
+            <Grid Margin="0,24,0,12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="NoticeText" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
-                <Button Grid.Column="1" Content="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="11"
-                        Style="{StaticResource GhostButton}" Padding="8,4" Click="OnCloseNotice" ToolTip="Скрыть" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Повторы" Style="{StaticResource H2}" FontSize="18" />
+                    <TextBlock x:Name="CountText" Style="{StaticResource Muted}" Margin="0,4,16,0"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="Открыть папку" Click="OnOpenFolder" VerticalAlignment="Center" />
             </Grid>
-        </Border>
 
-        <!-- Grid of clips -->
-        <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled" Focusable="False" SizeChanged="OnScrollerSizeChanged">
-            <ItemsControl x:Name="ClipsList" ItemTemplate="{StaticResource ClipTemplate}" Focusable="False"
-                          Padding="0,0,0,16">
+            <!-- Inline notice (errors, delete confirmations) -->
+            <Border x:Name="Notice" Visibility="Collapsed" Background="{StaticResource Surface2Brush}"
+                    BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="8"
+                    Padding="12,8" Margin="0,0,0,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="NoticeText" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="11"
+                            Style="{StaticResource GhostButton}" Padding="8,4" Click="OnCloseNotice" ToolTip="Скрыть" />
+                </Grid>
+            </Border>
+
+            <ItemsControl x:Name="ClipsList" ItemTemplate="{StaticResource ClipTemplate}" Focusable="False">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <UniformGrid VerticalAlignment="Top"
-                                     Columns="{Binding CardColumns, ElementName=Root}" />
+                        <UniformGrid VerticalAlignment="Top" Columns="{Binding CardColumns, ElementName=Root}" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
-        </ScrollViewer>
 
-        <!-- Empty state -->
-        <StackPanel x:Name="EmptyState" Grid.Row="2" Visibility="Collapsed" MaxWidth="460" Margin="0,0,16,60"
-                    HorizontalAlignment="Center" VerticalAlignment="Center">
-            <TextBlock Text="&#xE714;" FontFamily="{StaticResource IconFont}" FontSize="34"
-                       Foreground="{StaticResource Surface3Brush}" HorizontalAlignment="Center" Margin="0,0,0,16" />
-            <TextBlock Text="Сохранённых клипов пока нет" Style="{StaticResource H2}" HorizontalAlignment="Center" />
-            <TextBlock x:Name="EmptyHint" Style="{StaticResource Muted}" TextAlignment="Center" Margin="0,8,0,0"
-                       FontSize="13" LineHeight="20" />
+            <!-- Empty state -->
+            <StackPanel x:Name="EmptyState" Visibility="Collapsed" MaxWidth="460" Margin="0,24,0,24" HorizontalAlignment="Center">
+                <TextBlock Text="&#xE714;" FontFamily="{StaticResource IconFont}" FontSize="34"
+                           Foreground="{StaticResource Surface3Brush}" HorizontalAlignment="Center" Margin="0,0,0,16" />
+                <TextBlock Text="Сохранённых повторов пока нет" Style="{StaticResource H2}" HorizontalAlignment="Center" />
+                <TextBlock x:Name="EmptyHint" Style="{StaticResource Muted}" TextAlignment="Center" Margin="0,8,0,0"
+                           FontSize="13" LineHeight="20" />
+            </StackPanel>
         </StackPanel>
-    </Grid>
+    </ScrollViewer>
 </UserControl>

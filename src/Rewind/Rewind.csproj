@@ -11,7 +11,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>Rewind</AssemblyName>
     <RootNamespace>Rewind</RootNamespace>
-    <Version>1.5.1</Version>
+    <Version>1.5.4</Version>
     <Product>Rewind</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\rewind.ico</ApplicationIcon>
@@ -24,12 +24,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="4.0.2" />
     <PackageReference Include="NAudio.Core" Version="2.2.1" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
   </ItemGroup>
 
   <ItemGroup>
     <Resource Include="Assets\rewind.ico" />
+    <Resource Include="Assets\Shaders\*.ps" />
     <None Include="tools\ffmpeg.exe" Condition="Exists('tools\ffmpeg.exe')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Link>tools\ffmpeg.exe</Link>

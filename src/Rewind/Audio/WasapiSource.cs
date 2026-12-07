@@ -64,6 +64,8 @@ public sealed class WasapiSource : IDisposable
         return source;
     }
 
+    private bool _loggedTiming;
+
     private void Run()
     {
         AudioClient? client = null;
@@ -90,7 +92,7 @@ public sealed class WasapiSource : IDisposable
                 int packet;
                 while (!_stop && (packet = capture.GetNextPacketSize()) > 0)
                 {
-                    var data = capture.GetBuffer(out var frames, out var bufferFlags);
+                    var data = capture.GetBuffer(out var frames, out var bufferFlags, out _, out var qpc);
                     var samples = frames * AudioTrack.Channels;
                     if (samples > scratch.Length) scratch = new float[samples];
                     var span = scratch.AsSpan(0, samples);
@@ -99,7 +101,14 @@ public sealed class WasapiSource : IDisposable
                     else
                         Marshal.Copy(data, scratch, 0, samples);
                     capture.ReleaseBuffer(frames);
-                    _track.Write(span);
+                    // The timestamp is of the first frame; a glitch-flagged packet's time is not trustworthy.
+                    var timed = qpc > 0 && (bufferFlags & AudioClientBufferFlags.TimestampError) == 0;
+                    if (!_loggedTiming)
+                    {
+                        _loggedTiming = true;
+                        Logger.Info($"Capture '{_name}': {(qpc > 0 ? $"timed, {(AudioTrack.Now100ns() - qpc) / 10_000.0:0.0} ms old" : "no timestamps")}");
+                    }
+                    _track.Write(span, timed ? qpc : 0);
                 }
             }
             client.Stop();

@@ -49,6 +49,60 @@ public sealed class AppSettings
 
     // Behaviour
     public string Hotkey { get; set; } = "Alt+X";
+    /// <summary>Opens and closes the in-game panel (Alt+Z belongs to the NVIDIA overlay).</summary>
+    public string OverlayHotkey { get; set; } = "Alt+C";
+    /// <summary>Height of the editor's track area in pixels; 0 = all tracks visible.</summary>
+    public double EditorTracksHeight { get; set; }
+    /// <summary>Shows and hides the on-screen statistics (Alt+R belongs to the NVIDIA overlay).</summary>
+    public string StatsHotkey { get; set; } = "Alt+V";
+
+    public string ScreenshotHotkey { get; set; } = "Alt+S";
+    public string RecordHotkey { get; set; } = "Alt+B";
+
+    /// <summary>What a recording favours: "video" (smooth footage, the game may stutter) or "game".</summary>
+    public string RecordPriority { get; set; } = "video";
+    public string MicHotkey { get; set; } = "Alt+M";
+    public string MarkerHotkey { get; set; } = "Alt+N";
+
+    // Features the user can switch off
+    public bool ScreenshotEnabled { get; set; } = true;
+    public bool RecordingEnabled { get; set; } = true;
+    public bool MicHotkeyEnabled { get; set; } = true;
+    public bool IndicatorEnabled { get; set; } = true;
+    /// <summary>topleft, topright, bottomleft, bottomright.</summary>
+    public string IndicatorCorner { get; set; } = "topleft";
+    public bool MarkersEnabled { get; set; } = true;
+    public bool ShareEnabled { get; set; } = true;
+    public bool VerticalEnabled { get; set; } = true;
+    public bool VerticalSubtitles { get; set; } = true;
+    /// <summary>Saving a replay by voice: off by default, speech recognition keeps the GPU busy.</summary>
+    public bool VoiceCommandEnabled { get; set; }
+    public string VoiceCommandPhrase { get; set; } = "сохрани";
+
+    // On-screen statistics
+    public bool StatsVisible { get; set; }
+    /// <summary>basic, extended or custom.</summary>
+    public string StatsMode { get; set; } = "basic";
+    public List<string> StatsCustom { get; set; } = ["fps", "gpu", "cpu"];
+    /// <summary>topleft, topright, bottomleft, bottomright.</summary>
+    public string StatsCorner { get; set; } = "topright";
+    /// <summary>row or column.</summary>
+    public string StatsLayout { get; set; } = "row";
+    /// <summary>Background opacity, 0–100.</summary>
+    public int StatsBackground { get; set; } = 50;
+    /// <summary>small, normal, large.</summary>
+    public string StatsSize { get; set; } = "normal";
+    /// <summary>white, green, yellow, cyan.</summary>
+    public string StatsColor { get; set; } = "white";
+
+    // Game filter (colour matrix over the screen)
+    public bool FilterEnabled { get; set; }
+    public string FilterPreset { get; set; } = "none";
+    public int FilterIntensity { get; set; } = 100;
+    public int FilterBrightness { get; set; }
+    public int FilterContrast { get; set; }
+    public int FilterSaturation { get; set; }
+    public int FilterTemperature { get; set; }
     public string ClipsFolder { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Rewind");
     public bool PlaySaveSound { get; set; } = true;
@@ -115,5 +169,17 @@ public sealed class AppSettings
         if (string.IsNullOrWhiteSpace(ClipsFolder))
             ClipsFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Rewind");
         if (string.IsNullOrWhiteSpace(Hotkey)) Hotkey = "Alt+X";
+        if (string.IsNullOrWhiteSpace(OverlayHotkey) || OverlayHotkey == Hotkey) OverlayHotkey = Hotkey == "Alt+C" ? "Alt+Q" : "Alt+C";
+        if (string.IsNullOrWhiteSpace(StatsHotkey) || StatsHotkey == Hotkey || StatsHotkey == OverlayHotkey)
+            StatsHotkey = Hotkey != "Alt+V" && OverlayHotkey != "Alt+V" ? "Alt+V" : "Alt+B";
+        StatsCustom ??= ["fps", "gpu", "cpu"];
+        if (string.IsNullOrWhiteSpace(VoiceCommandPhrase)) VoiceCommandPhrase = "сохрани";
+        VoiceCommandPhrase = VoiceCommandPhrase.Trim().ToLowerInvariant();
+        StatsBackground = Math.Clamp(StatsBackground, 0, 100);
+        FilterIntensity = Math.Clamp(FilterIntensity, 0, 100);
+        FilterBrightness = Math.Clamp(FilterBrightness, -100, 100);
+        FilterContrast = Math.Clamp(FilterContrast, -100, 100);
+        FilterSaturation = Math.Clamp(FilterSaturation, -100, 100);
+        FilterTemperature = Math.Clamp(FilterTemperature, -100, 100);
     }
 }

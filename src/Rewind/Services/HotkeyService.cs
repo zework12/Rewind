@@ -8,7 +8,7 @@ namespace Rewind.Services;
 public sealed class HotkeyService : IDisposable
 {
     private const int WmHotkey = 0x0312;
-    private const int HotkeyId = 0x5257;
+    private readonly int _id;
     private const uint ModNoRepeat = 0x4000;
 
     [DllImport("user32.dll", SetLastError = true)]
@@ -20,8 +20,9 @@ public sealed class HotkeyService : IDisposable
     private readonly HwndSource _source;
     private bool _registered;
 
-    public HotkeyService()
+    public HotkeyService(int id = 0x5257)
     {
+        _id = id;
         var p = new HwndSourceParameters("RewindHotkeys") { ParentWindow = new IntPtr(-3), Width = 0, Height = 0 };
         _source = new HwndSource(p);
         _source.AddHook(WndProc);
@@ -35,14 +36,14 @@ public sealed class HotkeyService : IDisposable
         Unregister();
         if (!TryParse(gesture, out var mods, out var key)) return false;
         var vk = (uint)KeyInterop.VirtualKeyFromKey(key);
-        _registered = RegisterHotKey(_source.Handle, HotkeyId, (uint)mods | ModNoRepeat, vk);
+        _registered = RegisterHotKey(_source.Handle, _id, (uint)mods | ModNoRepeat, vk);
         if (!_registered) Logger.Warn($"Hotkey {gesture} is taken (error {Marshal.GetLastWin32Error()})");
         return _registered;
     }
 
     public void Unregister()
     {
-        if (_registered) UnregisterHotKey(_source.Handle, HotkeyId);
+        if (_registered) UnregisterHotKey(_source.Handle, _id);
         _registered = false;
     }
 
@@ -82,7 +83,7 @@ public sealed class HotkeyService : IDisposable
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == WmHotkey && wParam.ToInt32() == HotkeyId)
+        if (msg == WmHotkey && wParam.ToInt32() == _id)
         {
             handled = true;
             Pressed?.Invoke();

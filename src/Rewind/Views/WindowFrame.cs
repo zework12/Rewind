@@ -48,7 +48,7 @@ public static class WindowFrame
     }
 
     /// <summary>Minimise / maximise / close buttons for the top-right corner of a framed window.</summary>
-    public static FrameworkElement CreateCaptionButtons(Window window, bool canMaximize = true)
+    public static FrameworkElement CreateCaptionButtons(Window window, bool canMaximize = true, Action? onClose = null)
     {
         var panel = new StackPanel
         {
@@ -81,7 +81,11 @@ public static class WindowFrame
             window.StateChanged += (_, _) => Sync();
             Sync();
         }
-        Make("", "Закрыть", "CloseCaptionButton", (_, _) => window.Close());
+        Make("", "Закрыть", "CloseCaptionButton", (_, _) =>
+        {
+            if (onClose is not null) onClose();
+            else window.Close();
+        });
         return panel;
     }
 

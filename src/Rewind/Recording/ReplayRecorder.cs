@@ -35,6 +35,8 @@ public sealed class ReplayRecorder : IDisposable
     private Session? _session;
     /// <summary>The session that ran before an unexpected restart; its segments still count towards a replay.</summary>
     private Session? _previous;
+    /// <summary>Wall-clock moment (Unix µs) of the last saved replay: footage before it is not saved again.</summary>
+    private long _savedUpToMicros;
     private bool _wantRunning;
     private bool _disposed;
     private int _sessionCounter;
@@ -64,8 +66,10 @@ public sealed class ReplayRecorder : IDisposable
         {
             var s = _session;
             if (s is null || !s.IsRunning) return 0;
-            var pos = Math.Max(0, (UnixMicros() - s.T0Micros) / 1e6);
+            var now = UnixMicros();
+            var pos = Math.Max(0, (now - s.T0Micros) / 1e6);
             pos += _previous?.RecordedSeconds ?? 0;
+            if (_savedUpToMicros > 0) pos = Math.Min(pos, Math.Max(0, (now - _savedUpToMicros) / 1e6));
             return Math.Min(pos, _settings.BufferSeconds);
         }
     }
@@ -291,35 +295,25 @@ public sealed class ReplayRecorder : IDisposable
         var concatList = Path.Combine(AppSettings.LocalDir, $"save_{Guid.NewGuid():N}.txt");
         try
         {
+            var nowMicros = UnixMicros();
+            var savedUpTo = _savedUpToMicros;
             var want = Math.Min(duration.TotalSeconds, _settings.BufferSeconds);
-            var currentSeconds = Math.Max(0, (UnixMicros() - s.T0Micros) / 1e6);
+            // Each replay starts where the previous saved one ended, so two clips never share footage.
+            if (savedUpTo > 0) want = Math.Min(want, (nowMicros - savedUpTo) / 1e6);
+            if (want < 1) throw new InvalidOperationException("Повтор только что сохранён. Новый можно сохранить через пару секунд.");
+            var currentSeconds = Math.Max(0, (nowMicros - s.T0Micros) / 1e6);
             EnsureFreeSpace(s.TailBytes(want), clipsDir);
 
-            var offset = await Task.Run(() => s.CollectTail(TimeSpan.FromSeconds(want), tmp, live: true), ct).ConfigureAwait(false);
+            var offset = await Task.Run(() => s.CollectTail(TimeSpan.FromSeconds(want), tmp, live: true, savedUpTo), ct).ConfigureAwait(false);
 
             // A restart (display change, sleep) split the buffer: take the rest from the previous session.
             double prevOffset = -1;
             var missing = want - currentSeconds;
             if (previous is not null && missing > 1)
-                prevOffset = await Task.Run(() => previous.CollectTail(TimeSpan.FromSeconds(missing), tmpPrev, live: false), ct)
+                prevOffset = await Task.Run(() => previous.CollectTail(TimeSpan.FromSeconds(missing), tmpPrev, live: false, savedUpTo), ct)
                     .ConfigureAwait(false);
 
-            string[] titles = [TrackNames.Mix, TrackNames.Microphone, TrackNames.VoiceChatOf(_audio.VoiceAppName), TrackNames.System];
-            string Args(string input)
-            {
-                var sb = new StringBuilder();
-                sb.Append("-hide_banner -loglevel error -y ").Append(input).Append(" -map 0:v:0 -map 0:a -c copy ");
-                for (var i = 0; i < titles.Length; i++)
-                {
-                    sb.Append($"-metadata:s:a:{i} title={Ffmpeg.Q(titles[i])} ");
-                    sb.Append($"-metadata:s:a:{i} handler_name={Ffmpeg.Q(titles[i])} ");
-                    sb.Append($"-disposition:a:{i} {(i == 0 ? "default" : "0")} ");
-                }
-                sb.Append("-metadata:s:v:0 handler_name=Rewind ");
-                sb.Append("-metadata comment=").Append(Ffmpeg.Q("Rewind: " + string.Join(" / ", titles))).Append(' ');
-                sb.Append("-movflags +faststart ").Append(Ffmpeg.Q(output));
-                return sb.ToString();
-            }
+            string Args(string input) => ClipArgs(input, output);
             string Single(double skip) =>
                 (skip > 0.05 ? string.Create(Inv, $"-ss {skip:0.###} ") : "") + "-i " + Ffmpeg.Q(tmp);
 
@@ -340,8 +334,9 @@ public sealed class ReplayRecorder : IDisposable
             if (code == 0 && !await HasVideoAsync(output, ct).ConfigureAwait(false))
             {
                 // Seeking past the last keyframe drops the video stream; keep the whole tail instead.
-                Logger.Warn("Clip had no video; saving the current session without trim");
-                (code, log) = await Ffmpeg.RunAsync(Args(Single(0)), ct).ConfigureAwait(false);
+                Logger.Warn("Clip had no video; saving the tail without keyframe trim");
+                // Only the requested length from the end, never the whole session.
+                (code, log) = await Ffmpeg.RunAsync(Args(string.Create(Inv, $"-sseof -{want:0.###} -i ") + Ffmpeg.Q(tmp)), ct).ConfigureAwait(false);
             }
             if (code != 0 || !File.Exists(output))
             {
@@ -350,6 +345,13 @@ public sealed class ReplayRecorder : IDisposable
                 throw new IOException("Не удалось собрать файл повтора");
             }
             Logger.Info($"Replay saved: {output}");
+            WriteMarkers(output, nowMicros - (long)(want * 1_000_000), nowMicros);
+            lock (_sync)
+            {
+                _savedUpToMicros = nowMicros;
+                // The previous session is older than this replay now: nothing of it may be saved again.
+                if (_previous == previous) DropPrevious();
+            }
             return output;
         }
         finally
@@ -357,6 +359,163 @@ public sealed class ReplayRecorder : IDisposable
             TryDelete(tmp);
             TryDelete(tmpPrev);
             TryDelete(concatList);
+        }
+    }
+
+    /// <summary>ffmpeg arguments that turn buffered MPEG-TS into a clip: video and the four named audio tracks, no re-encoding.</summary>
+    private string ClipArgs(string input, string output)
+    {
+        string[] titles = [TrackNames.Mix, TrackNames.Microphone, TrackNames.VoiceChatOf(_audio.VoiceAppName), TrackNames.System];
+        var sb = new StringBuilder();
+        sb.Append("-hide_banner -loglevel error -y ").Append(input).Append(" -map 0:v:0 -map 0:a -c copy ");
+        for (var i = 0; i < titles.Length; i++)
+        {
+            sb.Append($"-metadata:s:a:{i} title={Ffmpeg.Q(titles[i])} ");
+            sb.Append($"-metadata:s:a:{i} handler_name={Ffmpeg.Q(titles[i])} ");
+            sb.Append($"-disposition:a:{i} {(i == 0 ? "default" : "0")} ");
+        }
+        sb.Append("-metadata:s:v:0 handler_name=Rewind ");
+        sb.Append("-metadata comment=").Append(Ffmpeg.Q("Rewind: " + string.Join(" / ", titles))).Append(' ');
+        sb.Append("-movflags +faststart ").Append(Ffmpeg.Q(output));
+        return sb.ToString();
+    }
+
+    // ------------------------------------------------------------------ markers
+
+    private readonly List<long> _markers = new();
+
+    /// <summary>Remembers this moment; replays and recordings that contain it carry it to the editor.</summary>
+    public void AddMarker()
+    {
+        lock (_sync)
+        {
+            var now = UnixMicros();
+            _markers.Add(now);
+            _markers.RemoveAll(m => now - m > 3L * 3600 * 1_000_000);
+        }
+    }
+
+    private void WriteMarkers(string clip, long startMicros, long endMicros)
+    {
+        List<double> inClip;
+        lock (_sync) inClip = _markers.Where(m => m >= startMicros && m <= endMicros).Select(m => (m - startMicros) / 1e6).ToList();
+        ClipMarkers.Write(clip, inClip);
+    }
+
+    // ------------------------------------------------------------------ full recording
+
+    private sealed class RecordingJob
+    {
+        public required string TsPath { get; init; }
+        public required FileStream Out { get; init; }
+        public required long StartMicros { get; init; }
+        public Session? Session;
+        public double From;
+        public double LastStart = double.NegativeInfinity;
+        public Timer? Timer;
+    }
+
+    private RecordingJob? _rec;
+
+    /// <summary>The video comes first only while a full recording runs; the replay buffer never slows the game.</summary>
+    internal bool FavourVideo => _rec is not null && _settings.RecordPriority == "video";
+
+    private void ApplyPriorityLocked() => _session?.ApplyPriority(FavourVideo);
+
+    public bool IsFullRecording => _rec is not null;
+
+    /// <summary>Wall-clock start of the running recording.</summary>
+    public DateTime? FullRecordingStarted => _rec is { } r ? DateTime.UnixEpoch.AddTicks(r.StartMicros * 10).ToLocalTime() : null;
+
+    /// <summary>Starts copying everything the recorder writes from now on, without a length limit.</summary>
+    public void StartFullRecording()
+    {
+        lock (_sync)
+        {
+            if (_rec is not null) return;
+            if (_session is null) throw new InvalidOperationException("Запись сейчас не идёт");
+            var dir = Path.Combine(AppSettings.LocalDir, "recording");
+            Directory.CreateDirectory(dir);
+            var ts = Path.Combine(dir, $"rec_{DateTime.Now:yyyyMMdd_HHmmss}.ts");
+            var job = new RecordingJob
+            {
+                TsPath = ts,
+                Out = new FileStream(ts, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 20),
+                StartMicros = UnixMicros(),
+            };
+            job.Timer = new Timer(_ => PumpRecording(false), null, 1000, 1000);
+            _rec = job;
+            ApplyPriorityLocked();
+        }
+        Logger.Info("Full recording started");
+    }
+
+    private void PumpRecording(bool final)
+    {
+        lock (_sync)
+        {
+            var job = _rec;
+            var s = _session;
+            if (job is null || s is null) return;
+            if (job.Session != s)
+            {
+                // A restart (display change, encoder fallback) begins a new segment series.
+                job.Session = s;
+                job.From = Math.Max(0, (job.StartMicros - s.T0Micros) / 1e6);
+                job.LastStart = double.NegativeInfinity;
+            }
+            try
+            {
+                job.LastStart = s.AppendSegments(job.Out, job.From, job.LastStart, final);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn($"Recording pump: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>Stops the recording and writes it as a clip. Returns the file path.</summary>
+    public async Task<string> StopFullRecordingAsync(CancellationToken ct = default)
+    {
+        RecordingJob job;
+        lock (_sync)
+        {
+            job = _rec ?? throw new InvalidOperationException("Запись не идёт");
+            job.Timer?.Dispose();
+        }
+        // Let the segment being written finish so the last second is not lost.
+        var end = UnixMicros();
+        await Task.Delay(1300, ct).ConfigureAwait(false);
+        PumpRecording(final: true);
+        lock (_sync)
+        {
+            _rec = null;
+            ApplyPriorityLocked();
+        }
+        await job.Out.DisposeAsync().ConfigureAwait(false);
+        try
+        {
+            var clipsDir = _settings.ClipsFolder;
+            Directory.CreateDirectory(clipsDir);
+            var name = $"Запись {DateTime.Now:yyyy-MM-dd HH-mm-ss}";
+            var output = Path.Combine(clipsDir, name + ".mp4");
+            for (var i = 2; File.Exists(output); i++) output = Path.Combine(clipsDir, $"{name} ({i}).mp4");
+            EnsureFreeSpace(new FileInfo(job.TsPath).Length, clipsDir);
+            var (code, log) = await Ffmpeg.RunAsync(ClipArgs("-i " + Ffmpeg.Q(job.TsPath), output), ct).ConfigureAwait(false);
+            if (code != 0 || !File.Exists(output))
+            {
+                Logger.Error($"Recording remux failed ({code}): {log}");
+                TryDelete(output);
+                throw new IOException("Не удалось собрать файл записи");
+            }
+            WriteMarkers(output, job.StartMicros, end);
+            Logger.Info($"Recording saved: {output}");
+            return output;
+        }
+        finally
+        {
+            TryDelete(job.TsPath);
         }
     }
 
@@ -410,6 +569,7 @@ public sealed class ReplayRecorder : IDisposable
         }
     }
 
+    [DllImport("gdi32.dll")] private static extern int D3DKMTSetProcessSchedulingPriorityClass(IntPtr process, int priority);
     [DllImport("winmm.dll")] private static extern uint timeBeginPeriod(uint period);
     [DllImport("winmm.dll")] private static extern uint timeEndPeriod(uint period);
 
@@ -443,6 +603,8 @@ public sealed class ReplayRecorder : IDisposable
         }
 
         public VideoEncoder Encoder { get; }
+        public bool UsesLowPower { get; private set; }
+        internal static bool s_qsvLowPowerFailed;
         public long T0Micros { get; }
         public string Directory => _dir;
 
@@ -500,6 +662,55 @@ public sealed class ReplayRecorder : IDisposable
 
             _pacer = new Thread(PaceAudio) { IsBackground = true, Name = "Rewind audio pacer", Priority = ThreadPriority.Highest };
             _pacer.Start();
+            _watchdog = new Timer(_ => Watch(), null, 5000, 5000);
+        }
+
+        private Timer? _watchdog;
+
+        /// <summary>
+        /// Favouring the video gives the capture and encoder the GPU first (as OBS does), so frames are not lost when
+        /// the game loads the graphics card; the game then gets what is left and may stutter.
+        /// </summary>
+        public void ApplyPriority(bool favourVideo)
+        {
+            var p = _ffmpeg;
+            if (p is null) return;
+            try
+            {
+                if (p.HasExited) return;
+                p.PriorityClass = favourVideo ? ProcessPriorityClass.High : ProcessPriorityClass.AboveNormal;
+                // REALTIME needs administrator rights; HIGH works for everyone.
+                const int Normal = 2, High = 4, Realtime = 5;
+                var status = favourVideo ? D3DKMTSetProcessSchedulingPriorityClass(p.Handle, Realtime) : -1;
+                if (status != 0) status = D3DKMTSetProcessSchedulingPriorityClass(p.Handle, favourVideo ? High : Normal);
+                Logger.Info($"Recording priority: {(favourVideo ? "video" : "game")} (gpu status {status:X})");
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                Logger.Warn($"Recording priority: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// ffmpeg can hang without exiting (screen capture stuck after a display or desktop switch). It then stops
+        /// reading the sound pipes, so the pacer blocks too and nothing else notices. A segment list that has not
+        /// changed for a while means the session is dead: kill it so the normal restart takes over.
+        /// </summary>
+        private void Watch()
+        {
+            if (_stopping || !_healthy) return;
+            try
+            {
+                var idle = DateTime.UtcNow - File.GetLastWriteTimeUtc(ListFile);
+                if (idle < TimeSpan.FromSeconds(20)) return;
+                Logger.Warn($"No new footage for {idle.TotalSeconds:0} s; restarting session");
+                _watchdog?.Dispose();
+                _ffmpeg?.Kill(entireProcessTree: true);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                Logger.Warn($"Watchdog: {ex.Message}");
+            }
         }
 
         private string BuildArgs()
@@ -507,8 +718,10 @@ public sealed class ReplayRecorder : IDisposable
             var fps = _cfg.Fps;
             var h = _cfg.OutputHeight;
             var q = _cfg.Quality;
+            // dup_frames=1: the screen has a graph of its own, and if it stops producing frames on a still screen,
+            // ffmpeg holds back the sound inputs (the pipes fill up and the session restarts).
             var grab = string.Create(Inv,
-                $"ddagrab=output_idx={_cfg.MonitorIndex}:framerate={fps}:draw_mouse={(_cfg.DrawCursor ? 1 : 0)}," +
+                $"ddagrab=output_idx={_cfg.MonitorIndex}:framerate={fps}:draw_mouse={(_cfg.DrawCursor ? 1 : 0)}:dup_frames=1," +
                 $"setpts=(RTCTIME-{T0Micros + CaptureLatencyMicros})/(TB*1000000),trim=start=0");
 
             string chain, codec;
@@ -516,8 +729,11 @@ public sealed class ReplayRecorder : IDisposable
             {
                 case VideoEncoder.IntelQsv:
                     chain = grab + ",hwmap=derive_device=qsv,format=qsv" + (h > 0 ? $",scale_qsv=w=-1:h={h}" : "");
+                    // low_power: the fixed-function encoder (VDEnc) instead of the GPU's shader cores — about a third of
+                    // the 3D load and less heat. If it cannot open here, the session retries once without it.
+                    UsesLowPower = !s_qsvLowPowerFailed;
                     codec = $"-c:v h264_qsv -preset veryfast -global_quality {q switch { VideoQuality.High => 20, VideoQuality.Compact => 29, _ => 24 }} " +
-                            $"-look_ahead 0 -g {fps} -bf 0 -async_depth 4 -forced_idr 1";
+                            $"-look_ahead 0 -g {fps} -bf 0 -async_depth 4 -forced_idr 1" + (UsesLowPower ? " -low_power 1" : "");
                     break;
                 case VideoEncoder.Nvidia:
                     chain = grab + ",hwdownload,format=bgra" + (h > 0 ? $",scale=-2:{h}:flags=bicubic" : "");
@@ -535,9 +751,16 @@ public sealed class ReplayRecorder : IDisposable
             sb.Append("-hide_banner -loglevel warning ");
             foreach (var pipe in _pipes)
                 sb.Append($"-thread_queue_size 4096 -f f32le -ar {AudioTrack.SampleRate} -ac {AudioTrack.Channels} -i {pipe.Path} ");
-            sb.Append("-filter_complex \"").Append(chain).Append("[v];")
+            // The screen gets a filter graph of its own. Inside the audio graph it was only polled when a block of
+            // sound arrived (about 12 times a second), which capped the video at ~12 fps.
+            sb.Append("-filter_complex \"").Append(chain).Append("[v]\" ");
+            sb.Append("-filter_complex \"")
               .Append("[0:a][1:a][2:a]amix=inputs=3:normalize=0:duration=longest,alimiter=limit=0.97:level=false[mix]\" ");
             sb.Append("-map [v] -map [mix] -map 0:a -map 1:a -map 2:a ");
+            // No -shortest: its frame sync queue holds every raw frame the encoder has not taken yet, without a limit,
+            // so under GPU load (a game, a live wallpaper) ffmpeg grew to 5-10 GB. Without it ffmpeg drops capture
+            // frames instead. If the screen capture stops, the segmenter has no video keyframes to cut at, list.csv
+            // stops changing and the watchdog (Watch) restarts the session.
             // Time-based keyframes: a static screen produces few frames, so a frame-count GOP is not enough.
             sb.Append("-fps_mode passthrough ").Append(codec).Append(" -force_key_frames \"expr:gte(t,n_forced*")
               .Append(SegmentSeconds).Append(")\" ");
@@ -555,22 +778,38 @@ public sealed class ReplayRecorder : IDisposable
             var floats = new float[frames * AudioTrack.Channels];
             var bytes = new byte[floats.Length * sizeof(float)];
             timeBeginPeriod(1);
+            var timerRaised = true;
             try
             {
                 while (!_stopping && UnixMicros() < T0Micros - 2000) Thread.Sleep(1);
                 while (!_stopping && UnixMicros() < T0Micros) Thread.SpinWait(50);
-                foreach (var t in _tracks) t.Clear();
+                // Sample k of every track is the sound captured k samples after T0, whenever it arrives.
+                var start = AudioTrack.Now100ns();
+                foreach (var t in _tracks) t.Clear(start);
+                // The 1 ms timer was only needed for the start; the loop below writes whatever is due, so a coarse
+                // timer just means bigger blocks. Fewer wake-ups keep the CPU in deep sleep longer.
+                timeEndPeriod(1); timerRaised = false;
 
                 var sw = Stopwatch.StartNew();
                 long written = 0;
                 while (!_stopping)
                 {
                     // Same clock as the video timestamps (RTCTIME), so audio can never drift from the picture.
-                    var due = (UnixMicros() - T0Micros) * AudioTrack.SampleRate / 1_000_000;
-                    if (Math.Abs(due - written) > AudioTrack.SampleRate)
+                    var wallMicros = UnixMicros() - T0Micros;
+                    // The pacer trails real time a little so late capture packets still land in their place.
+                    var due = (wallMicros - AudioTrack.JitterMicros) * AudioTrack.SampleRate / 1_000_000;
+                    // A real clock jump (time sync, manual change, sleep) shows as the wall clock parting from the
+                    // monotonic one. Sound that is merely behind is ffmpeg holding the pipes while the video encoder
+                    // starts (several seconds for QSV): that is caught up below, not a reason to restart.
+                    var drift = wallMicros - (long)(sw.Elapsed.TotalMilliseconds * 1000);
+                    if (Math.Abs(drift) > 1_000_000)
                     {
-                        // The wall clock jumped (time sync, manual change, sleep): this timeline is no longer valid.
-                        Logger.Warn($"Clock jump of {(due - written) / (double)AudioTrack.SampleRate:0.0} s; restarting session");
+                        Logger.Warn($"Clock jump of {drift / 1e6:0.0} s; restarting session");
+                        break;
+                    }
+                    if (due - written > AudioTrack.SampleRate * 30L)
+                    {
+                        Logger.Warn($"Sound is {(due - written) / (double)AudioTrack.SampleRate:0} s behind; restarting session");
                         break;
                     }
                     if (written > (long)AudioTrack.SampleRate * 3600 * 23)
@@ -591,7 +830,7 @@ public sealed class ReplayRecorder : IDisposable
                     }
                     if (!_healthy && sw.Elapsed > TimeSpan.FromSeconds(4)) CheckHealthy();
                     if (_pipes.Any(p => p.IsBroken) && !_stopping) break;
-                    Thread.Sleep(4);
+                    Thread.Sleep(10);
                 }
             }
             catch (Exception ex)
@@ -600,7 +839,7 @@ public sealed class ReplayRecorder : IDisposable
             }
             finally
             {
-                timeEndPeriod(1);
+                if (timerRaised) timeEndPeriod(1);
                 if (!_stopping)
                 {
                     // Without the pacer ffmpeg would keep writing silent clips; end the session so it restarts.
@@ -620,6 +859,8 @@ public sealed class ReplayRecorder : IDisposable
                 if (File.Exists(ListFile) && new FileInfo(ListFile).Length > 0)
                 {
                     _healthy = true;
+                    // The GPU priority only takes once ffmpeg has opened its graphics device, i.e. footage exists.
+                    ApplyPriority(_owner.FavourVideo);
                     _owner.OnSessionHealthy(this);
                 }
             }
@@ -634,8 +875,21 @@ public sealed class ReplayRecorder : IDisposable
             var quick = !_healthy || DateTime.UtcNow - _startedAt < TimeSpan.FromSeconds(10);
             // Only these mean "this encoder cannot work here"; anything else is retried with the same encoder.
             var encoderError = !_healthy && System.Text.RegularExpressions.Regex.IsMatch(tail,
-                "Error while opening encoder|Could not open encoder|No NVENC capable|nvenc|qsv|MFX|libvpl|hwmap|derive",
+                // Not bare "qsv"/"nvenc": every warning line of a working encoder carries its name.
+                "Error while opening encoder|Could not open encoder(?! before EOF)|No NVENC capable|MFX session|libvpl|Error creating a MFX|hwmap.*(fail|error)|Failed to derive",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            // A locked screen or a permission prompt denies screen capture for a while; the encoder then reports
+            // "could not open" too, but it is fine and must not be swapped for a slower one.
+            if (System.Text.RegularExpressions.Regex.IsMatch(tail, "Desktop duplication|Parsed_ddagrab",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                encoderError = false;
+            if (encoderError && UsesLowPower)
+            {
+                // The low-power encoder is not available here: keep QSV, just without it.
+                Logger.Warn("QSV low-power mode failed; retrying without it");
+                s_qsvLowPowerFailed = true;
+                encoderError = false;
+            }
             int? exitCode = null;
             try { exitCode = _ffmpeg?.ExitCode; }
             catch (InvalidOperationException) { /* already disposed */ }
@@ -676,7 +930,8 @@ public sealed class ReplayRecorder : IDisposable
         /// written) into <paramref name="target"/>. Returns how many seconds to skip at its start.
         /// </summary>
         /// <param name="live">False for a stopped session: its "now" is the end of its last segment.</param>
-        public double CollectTail(TimeSpan duration, string target, bool live)
+        /// <param name="savedUpToMicros">End of the last saved replay (Unix µs, 0 if none): footage up to it is left out.</param>
+        public double CollectTail(TimeSpan duration, string target, bool live, long savedUpToMicros = 0)
         {
             var list = ReadList();
             if (list.Count == 0) throw new InvalidOperationException("Буфер ещё не заполнен. Повторите через несколько секунд.");
@@ -684,7 +939,20 @@ public sealed class ReplayRecorder : IDisposable
             var now = live ? (UnixMicros() - T0Micros) / 1e6 : list.Max(x => x.End);
             var from = now - Math.Min(duration.TotalSeconds, _cfg.BufferSeconds);
             var picked = list.Where(x => x.End > from).OrderBy(x => x.Start).ToList();
-            if (picked.Count == 0) picked = [list[^1]];
+            var startAtSegment = false;
+            if (savedUpToMicros > T0Micros)
+            {
+                // Segments start on keyframes: begin at the first one after the last saved replay
+                // (a stream copy cannot start between keyframes without repeating frames).
+                var savedAt = (savedUpToMicros - T0Micros) / 1e6;
+                if (from < savedAt + 0.01)
+                {
+                    picked = list.Where(x => x.Start >= savedAt - 0.02).OrderBy(x => x.Start).ToList();
+                    startAtSegment = true;
+                }
+            }
+            if (picked.Count == 0 && startAtSegment) picked = [];
+            else if (picked.Count == 0) picked = [list[^1]];
 
             var files = picked.Select(x => Path.Combine(_dir, x.File)).ToList();
             var last = list.MaxBy(x => x.Start);
@@ -709,6 +977,7 @@ public sealed class ReplayRecorder : IDisposable
                     }
                 }
             }
+            if (startAtSegment) return 0;
             return Math.Max(0, from - picked[0].Start);
         }
 
@@ -736,6 +1005,46 @@ public sealed class ReplayRecorder : IDisposable
             }
         }
 
+        /// <summary>
+        /// Appends finished segments that start after <paramref name="afterStart"/> and end after <paramref name="from"/>
+        /// (session seconds) to <paramref name="output"/>; with <paramref name="includePartial"/> also the one being written.
+        /// Returns the start of the last appended segment (or <paramref name="afterStart"/>).
+        /// </summary>
+        public double AppendSegments(Stream output, double from, double afterStart, bool includePartial)
+        {
+            var list = ReadList();
+            var last = afterStart;
+            foreach (var seg in list.Where(x => x.Start > afterStart + 0.01 && x.End > from).OrderBy(x => x.Start))
+            {
+                if (!AppendFile(Path.Combine(_dir, seg.File), output)) continue;
+                last = seg.Start;
+            }
+            if (includePartial && list.Count > 0)
+            {
+                var newest = list.MaxBy(x => x.Start);
+                var partial = NextSegmentPath(newest.File);
+                if (partial is not null && File.Exists(partial) &&
+                    File.GetLastWriteTimeUtc(partial) >= File.GetLastWriteTimeUtc(Path.Combine(_dir, newest.File)))
+                    AppendFile(partial, output);
+            }
+            return last;
+        }
+
+        private static bool AppendFile(string file, Stream output)
+        {
+            try
+            {
+                using var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 20);
+                CopyBytes(input, output, input.Length - input.Length % 188);
+                return true;
+            }
+            catch (IOException ex)
+            {
+                Logger.Warn($"Recording: segment skipped ({ex.Message})");
+                return false;
+            }
+        }
+
         private string? NextSegmentPath(string lastFile)
         {
             var digits = new string(Path.GetFileNameWithoutExtension(lastFile).Where(char.IsDigit).ToArray());
@@ -747,6 +1056,7 @@ public sealed class ReplayRecorder : IDisposable
         {
             if (_stopping) return;
             _stopping = true;
+            _watchdog?.Dispose();
             var p = _ffmpeg;
             try
             {

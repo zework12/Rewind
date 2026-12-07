@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
@@ -199,6 +199,7 @@ public sealed class ClipLibrary : IDisposable
         try
         {
             File.Move(clip.Path, target);
+            ClipMarkers.Move(clip.Path, target);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -230,6 +231,7 @@ public sealed class ClipLibrary : IDisposable
             Logger.Warn($"Delete '{clip.Path}' failed: {ex.Message}");
             throw new IOException("Не удалось удалить: файл занят другой программой или нет доступа.", ex);
         }
+        ClipMarkers.Delete(clip.Path);
         Remove(clip.Path);
         Changed?.Invoke(this, EventArgs.Empty);
     }
